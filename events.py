@@ -18,7 +18,8 @@ from uuid import uuid4
 REVIEW_STATES = ("pending", "confirmed", "dismissed")
 COLUMNS = ("id", "camera_id", "camera_name", "test_source", "created_at", "dwell_s",
            "threshold_s", "score", "confidence_threshold", "overlap", "box", "zone",
-           "unchanged_feed", "state", "note", "reviewed_at", "has_snapshot", "has_clip")
+           "unchanged_feed", "state", "note", "reviewed_at", "has_snapshot", "has_clip",
+           "object_class")
 
 
 def _cell(value):
@@ -46,7 +47,11 @@ class EventStore:
                 overlap REAL NOT NULL, box TEXT NOT NULL, zone TEXT NOT NULL,
                 unchanged_feed INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'pending',
                 note TEXT NOT NULL DEFAULT '', reviewed_at REAL,
-                has_snapshot INTEGER NOT NULL DEFAULT 0, has_clip INTEGER NOT NULL DEFAULT 0)""")
+                has_snapshot INTEGER NOT NULL DEFAULT 0, has_clip INTEGER NOT NULL DEFAULT 0,
+                object_class TEXT NOT NULL DEFAULT 'motorcycle')""")
+        known = {row[1] for row in self._db.execute("PRAGMA table_info(events)")}
+        if "object_class" not in known:  # databases created before per-camera classes
+            self._db.execute("ALTER TABLE events ADD COLUMN object_class TEXT NOT NULL DEFAULT 'motorcycle'")
         self._db.execute("CREATE INDEX IF NOT EXISTS events_created ON events (created_at)")
         self._db.commit()
         self.revision = 0
@@ -72,7 +77,7 @@ class EventStore:
 
     def add(self, *, camera_id, camera_name, test_source, dwell_s, threshold_s, score,
             confidence_threshold, overlap, box, zone, unchanged_feed, snapshot=None,
-            thumbnail=None):
+            thumbnail=None, object_class="motorcycle"):
         event_id = uuid4().hex
         has_snapshot = False
         if snapshot:
@@ -85,7 +90,7 @@ class EventStore:
         values = (event_id, camera_id, camera_name, int(test_source), time.time(), dwell_s,
                   threshold_s, score, confidence_threshold, overlap, json.dumps(box),
                   json.dumps(zone), int(unchanged_feed), "pending", "", None,
-                  int(has_snapshot), 0)
+                  int(has_snapshot), 0, object_class)
         with self._lock:
             self._db.execute(f"INSERT INTO events ({', '.join(COLUMNS)}) VALUES "
                              f"({', '.join('?' * len(COLUMNS))})", values)
@@ -186,7 +191,7 @@ class EventStore:
     def export(events, fmt):
         records = [{
             "event_id": event["id"], "camera": event["camera_name"],
-            "test_source": event["test_source"],
+            "test_source": event["test_source"], "object": event["object_class"],
             "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(event["created_at"])),
             "stationary_time_s": round(event["dwell_s"], 3), "dwell_threshold_s": event["threshold_s"],
             "model_score": event["score"], "confidence_threshold": event["confidence_threshold"],

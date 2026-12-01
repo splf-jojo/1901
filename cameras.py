@@ -35,7 +35,8 @@ from tracker import ParkingMonitor, region_overlap  # noqa: E402
 
 log = logging.getLogger("uvicorn.error")
 
-OBJECT_CLASS = "motorcycle"
+OBJECT_CHOICES = ("motorcycle", "bicycle", "car", "person")
+DEFAULT_OBJECT = "motorcycle"
 PREVIEW_FPS = 5
 PREVIEW_SIDE = 640
 FOCUS_SIDE = 1280
@@ -148,13 +149,16 @@ def normalize_camera(raw, clips, previous=None):
     sample_hz = raw.get("sample_hz", 4)
     if not isinstance(sample_hz, (int, float)) or not 1 <= sample_hz <= 10:
         raise ValueError("Sample rate must be 1 to 10 per second")
+    target = raw.get("object", DEFAULT_OBJECT)
+    if target not in OBJECT_CHOICES:
+        raise ValueError("Choose what to detect: motorcycle, bicycle, car or person")
     camera_id = raw.get("id") or (previous or {}).get("id") or "cam-" + uuid4().hex[:8]
     if not re.fullmatch(r"[a-z0-9-]{1,40}", camera_id):
         raise ValueError("Invalid camera id")
     return {"id": camera_id, "name": name, "enabled": bool(raw.get("enabled", True)),
             "source": source, "zone": [[float(x), float(y)] for x, y in zone],
             "dwell": dwell, "confidence": round(float(confidence), 2),
-            "sample_hz": float(sample_hz)}
+            "sample_hz": float(sample_hz), "object": target}
 
 
 # ---------------------------------------------------------------- media helpers
@@ -311,6 +315,11 @@ class Camera:
     def _read_stream(self, url):
         capture = open_stream(url)
         delivered = False
+        # HLS (most public traffic cameras) arrives a few seconds of video at a time. Play
+        # each burst back at its own timestamps so dwell timing and the still check see
+        # real time; RTSP and MJPEG already arrive in real time.
+        paced = urlsplit(url).path.lower().endswith(".m3u8")
+        clock = last_pts = None
         try:
             if not capture.isOpened():
                 return False
@@ -319,6 +328,19 @@ class Camera:
                 if not ok:
                     break
                 delivered = True
+                if paced:
+                    pts = capture.get(cv2.CAP_PROP_POS_MSEC) / 1000
+                    step = pts - last_pts if last_pts is not None else None
+                    if step is None or not 0 < step < 1:
+                        fps = capture.get(cv2.CAP_PROP_FPS)
+                        step = 1 / fps if math.isfinite(fps) and 1 <= fps <= 60 else 1 / 25
+                    last_pts = pts
+                    clock = time.monotonic() if clock is None else clock + step
+                    delay = clock - time.monotonic()
+                    if delay > 0:
+                        self.stop_event.wait(min(delay, 1))
+                    elif delay < -0.5:  # waited for the next chunk; carry on from now
+                        clock = time.monotonic()
                 self._on_frame(frame, time.monotonic())
         finally:
             capture.release()
@@ -435,7 +457,7 @@ class Camera:
                 "source_label": label, "test_source": source["type"] == "clips",
                 "zone": settings["zone"], "dwell": settings["dwell"],
                 "confidence": settings["confidence"], "sample_hz": settings["sample_hz"],
-                "feed": feed, "error": self.error, "quality": self.quality,
+                "object": settings.get("object", DEFAULT_OBJECT), "feed": feed, "error": self.error, "quality": self.quality,
                 "unchanged_feed": unchanged, "zone_set": bool(settings["zone"]),
                 "frame_size": self.frame_size, "tracks": self.tracks,
                 "sample_gap": round(sample_gap, 3) if sample_gap else None,
@@ -607,7 +629,7 @@ class CameraManager:
         image = fit(frame, MAX_PROCESSED_SIDE)
         started = time.perf_counter()
         with self.detector_lock:
-            result = self.detect(image, self.detector, OBJECT_CLASS, settings["confidence"])
+            result = self.detect(image, self.detector, settings.get("object", DEFAULT_OBJECT), settings["confidence"])
         self.inference_log.append((time.monotonic(), time.perf_counter() - started))
         zone = settings["zone"]
         events = []
@@ -639,7 +661,7 @@ class CameraManager:
             test_source=settings["source"]["type"] == "clips", dwell_s=event["seconds"],
             threshold_s=settings["dwell"], score=score,
             confidence_threshold=settings["confidence"],
-            overlap=region_overlap(settings["zone"], box), box=box, zone=settings["zone"],
+            object_class=settings.get("object", DEFAULT_OBJECT), overlap=region_overlap(settings["zone"], box), box=box, zone=settings["zone"],
             unchanged_feed=camera.unchanged_for(frame_time) >= UNCHANGED_SECONDS,
             snapshot=jpeg(image, 85), thumbnail=thumbnail(image, box))
         lead = settings["dwell"] + CLIP_LEAD_SECONDS

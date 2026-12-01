@@ -18,6 +18,7 @@ const fields = {
   offset: document.querySelector("#offset"),
   dwell: document.querySelector("#dwell"),
   sampleHz: document.querySelector("#sample-hz"),
+  object: document.querySelector("#object"),
   enabled: document.querySelector("#enabled"),
 };
 
@@ -80,7 +81,7 @@ function renderEditorStatus() {
 function blankCamera() {
   return {
     id: null, name: "", enabled: true, source: { type: "stream", url: "" },
-    zone: [], dwell: 5, confidence: 0.35, sample_hz: 4,
+    zone: [], dwell: 5, confidence: 0.35, sample_hz: 4, object: "motorcycle",
   };
 }
 
@@ -112,6 +113,7 @@ function open(id) {
   draft = camera ? structuredClone({
     id: camera.id, name: camera.name, enabled: camera.enabled, source: camera.source,
     zone: camera.zone, dwell: camera.dwell, confidence: camera.confidence, sample_hz: camera.sample_hz,
+    object: camera.object ?? "motorcycle",
   }) : blankCamera();
   history.replaceState(null, "", "/cameras" + (draft.id ? "#" + encodeURIComponent(draft.id) : ""));
   fillForm();
@@ -134,6 +136,7 @@ function fillForm() {
   fields.offset.value = draft.source.type === "clips" ? String(draft.source.offset) : "0";
   renderPlaylist(draft.source.type === "clips" ? draft.source.files : [clips[0]?.file]);
   fields.dwell.value = String(draft.dwell);
+  fields.object.value = draft.object;
   if (![...fields.sampleHz.options].some(option => Number(option.value) === draft.sample_hz)) {
     fields.sampleHz.append(new Option(String(draft.sample_hz), String(draft.sample_hz)));
   }
@@ -153,6 +156,7 @@ function readForm() {
     name: fields.name.value.trim(), enabled: fields.enabled.checked, source,
     zone: draft?.zone ?? [], dwell: Number(fields.dwell.value),
     confidence: Number(confidence.value), sample_hz: Number(fields.sampleHz.value),
+    object: fields.object.value,
   };
 }
 

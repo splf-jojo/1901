@@ -189,7 +189,7 @@ function renderDetail() {
   document.querySelector("#metrics").replaceChildren(
     metric("Raised", dayAndTime(event.created_at), ago(event.created_at)),
     metric("Stationary in zone", event.dwell_s.toFixed(1) + " s", `threshold ${event.threshold_s} s`),
-    metric("Model score", percent(event.score), `motorcycle class · minimum ${percent(event.confidence_threshold)}`),
+    metric("Model score", percent(event.score), `${event.object_class ?? "motorcycle"} class · minimum ${percent(event.confidence_threshold)}`),
     metric("Box inside zone", percent(event.overlap), "minimum 15%"),
     metric("Decision", STATE_LABEL[event.state], reviewed),
   );

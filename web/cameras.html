@@ -84,7 +84,9 @@
 
           <label id="stream-field">Stream address
             <input id="url" type="url" spellcheck="false" placeholder="rtsp://user:password@192.168.1.20:554/stream1">
-            <span class="help">RTSP or HTTP. After saving, the password is shown as ••••.</span>
+            <span class="help">RTSP or HTTP. After saving, the password is shown as ••••.
+              Phone with IP Webcam (Android): rtsp://PHONE-IP:8080/h264_ulaw.sdp.
+              Phone with Larix Broadcaster: rtsp://127.0.0.1:8554/phone (needs MediaMTX, see README).</span>
           </label>
 
           <div id="clips-field" class="playlist" hidden>
@@ -99,6 +101,15 @@
           </div>
 
           <button id="probe" class="control control-outline" type="button">Test connection</button>
+
+          <label>Detect
+            <select id="object">
+              <option value="motorcycle">Motorcycles and scooters</option>
+              <option value="bicycle">Bicycles</option>
+              <option value="car">Cars</option>
+              <option value="person">People (for testing with a phone)</option>
+            </select>
+          </label>
 
           <div class="row2">
             <label>Dwell before an event
@@ -120,7 +131,7 @@
 
           <label>Detection confidence <span id="confidence-label" class="muted"></span>
             <input id="confidence" type="range" min="0.15" max="0.85" step="0.05" value="0.35" style="accent-color: var(--blue);">
-            <span class="help">Lower finds more scooters but raises more false events.</span>
+            <span class="help">Lower finds more objects but raises more false events.</span>
           </label>
 
           <label class="switch-row">Monitoring on

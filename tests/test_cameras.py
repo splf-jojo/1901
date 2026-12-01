@@ -31,6 +31,8 @@ class Settings(unittest.TestCase):
         self.assertRegex(settings["id"], r"^cam-[0-9a-f]{8}$")
         self.assertEqual(settings["zone"], ZONE)
         self.assertTrue(settings["enabled"])
+        self.assertEqual(settings["object"], "motorcycle")
+        self.assertEqual(normalize_camera(camera(object="person"), CLIPS)["object"], "person")
 
     def test_bad_values_are_rejected_with_a_reason(self):
         cases = {
@@ -41,6 +43,7 @@ class Settings(unittest.TestCase):
             "confidence": camera(confidence=0.99),
             "rate": camera(sample_hz=50),
             "zone": camera(zone=[[0, 0], [1, 1], [1, 0], [0, 1]]),
+            "object": camera(object="truck"),
         }
         for label, raw in cases.items():
             with self.subTest(label), self.assertRaises(ValueError):
@@ -133,10 +136,12 @@ class ManagerEndToEnd(unittest.TestCase):
             '{"retention_days": 7, "cameras": [{"id": "cam-test", "name": "Gate", "source": '
             '{"type": "clips", "files": ["street_demo.mp4"], "offset": 0}, "zone": '
             '[[0.3, 0.42], [0.44, 0.42], [0.46, 0.63], [0.3, 0.63]], "dwell": 3, '
-            '"confidence": 0.35, "sample_hz": 5}]}', encoding="utf-8")
+            '"confidence": 0.35, "sample_hz": 5, "object": "person"}]}', encoding="utf-8")
         box = [0.33, 0.45, 0.4, 0.6]
+        seen = []
 
         def detect(image, detector, object_class, confidence):
+            seen.append(object_class)
             return {"boxes": [list(box)], "scores": [0.9], "quality": "usable"}
 
         store = EventStore(folder)
@@ -160,6 +165,8 @@ class ManagerEndToEnd(unittest.TestCase):
             self.assertTrue(events, "no event was recorded")
             event = events[0]
             self.assertGreaterEqual(event["dwell_s"], 3)
+            self.assertEqual(set(seen), {"person"})
+            self.assertEqual(event["object_class"], "person")
             self.assertEqual(event["box"], box)
             self.assertTrue(event["has_snapshot"])
             self.assertTrue(event["has_clip"], "the clip was not encoded")
