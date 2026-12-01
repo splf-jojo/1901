@@ -44,7 +44,8 @@ function describe(status) {
   const tracks = status.tracks ?? [];
   const pending = pendingFor(status.id);
   if (status.feed === "disabled") return { tone: "disabled", label: "Off", message: ["Camera turned off", "Turn it on in Cameras"] };
-  if (status.network?.state === "buffering" && status.feed !== "live") {
+  // While a failed stream is retried, keep its last error on screen rather than "Buffering".
+  if (status.network?.state === "buffering" && status.feed !== "live" && !(status.feed === "reconnecting" && status.error)) {
     return status.network.error
       ? { tone: "offline", label: "Waiting", message: ["Waiting for the stream", status.network.error + " · retrying", status.source_label] }
       : { tone: "warn", label: "Buffering", message: ["Buffering…", "Downloading the first seconds of video"] };
