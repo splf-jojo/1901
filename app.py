@@ -1,9 +1,10 @@
-"""Local media viewer and GPU detection API."""
+"""Local media viewer, live camera wall and GPU detection API."""
 
 import argparse
 from contextlib import asynccontextmanager
 import json
 import logging
+import mimetypes
 from pathlib import Path
 import shutil
 import subprocess
@@ -21,15 +22,32 @@ import numpy as np
 import uvicorn
 
 from config import DEFAULT_CONFIDENCE, DEMO, MAX_IMAGE_BYTES, MAX_PIXELS, MAX_VIDEO_BYTES, MODEL, ROOT
+from cameras import CameraManager
 from detector import YoloXDetector
+from events import EventStore
 from security import LocalOnly
+from wall_api import wall_routes
 
+
+# Windows can map .mjs to text/plain in the registry, and browsers refuse to run module
+# scripts served that way. Register the JavaScript types explicitly.
+mimetypes.add_type("text/javascript", ".mjs")
+mimetypes.add_type("text/javascript", ".js")
 
 ObjectClass = Literal["motorcycle", "car", "bicycle", "person"]
 OBJECT_CLASSES = ("motorcycle", "car", "bicycle", "person")
 PHOTO_TYPES = {".jpg", ".jpeg", ".png", ".webp"}
 VIDEO_TYPES = {".mp4", ".webm", ".mov", ".avi", ".mkv"}
 WEB_TYPES = PHOTO_TYPES | {".mp4", ".webm"}
+
+
+class RevalidatedFiles(StaticFiles):
+    """Static files the browser must revalidate, so an update is never served stale."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 
 
 def media_entry(key: str, label: str, path: Path):
@@ -89,23 +107,40 @@ def detect_frame(image, detector, object_class, confidence):
             "quality": "usable"}
 
 
-def create_app(uploads=ROOT / "data" / "uploads", *, gpu=True):
+def create_app(uploads=ROOT / "data" / "uploads", *, gpu=True, cameras=True, data=ROOT / "data"):
     uploads = Path(uploads)
+    data = Path(data)
     detector_lock = Lock()
 
     @asynccontextmanager
     async def lifespan(application):
         cv2.setNumThreads(2)
         application.state.detector = YoloXDetector(MODEL, confidence=.15, class_names=OBJECT_CLASSES, gpu=gpu)
+        detector = application.state.detector
+        application.state.device_name = detector.model.device_name if gpu else "CPU (OpenCV)"
         if not gpu:
             logging.getLogger("uvicorn.error").info("YOLOX: OpenCV CPU")
-        with TemporaryDirectory(prefix="campus-obstruction-") as session:
-            application.state.session_uploads = Path(session)
-            yield
+        application.state.events = EventStore(data)
+        application.state.cameras = None
+        if cameras:
+            manager = CameraManager(data / "cameras.json", application.state.events, detector,
+                                    detector_lock, detect_frame, data)
+            manager.load()
+            manager.start()
+            application.state.cameras = manager
+        try:
+            with TemporaryDirectory(prefix="campus-obstruction-", ignore_cleanup_errors=True) as session:
+                application.state.session_uploads = Path(session)
+                yield
+        finally:
+            if application.state.cameras is not None:
+                application.state.cameras.stop()
+            application.state.events.close()
 
     application = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     application.add_middleware(LocalOnly)
-    application.mount("/static", StaticFiles(directory=ROOT / "web"), name="static")
+    application.mount("/static", RevalidatedFiles(directory=ROOT / "web"), name="static")
+    application.include_router(wall_routes(ROOT / "web"))
 
     fixtures_path = ROOT / "data" / "parking_fixtures.json"
     library = {}
@@ -205,5 +240,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=7860)
     parser.add_argument("--cpu", action="store_true", help="run inference with OpenCV on the CPU")
+    parser.add_argument("--no-cameras", action="store_true", help="do not start the live camera wall")
     args = parser.parse_args()
-    uvicorn.run(create_app(gpu=not args.cpu), host="127.0.0.1", port=args.port)
+    uvicorn.run(create_app(gpu=not args.cpu, cameras=not args.no_cameras),
+                host="127.0.0.1", port=args.port)

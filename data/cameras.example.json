@@ -1,0 +1,290 @@
+{
+  "_comment": "Copied to data/cameras.json on first start. Test clips loop in real time; Car park B points at a local RTSP address that is offline unless you start one.",
+  "retention_days": 7,
+  "cameras": [
+    {
+      "id": "cam-north-gate",
+      "name": "North gate",
+      "enabled": true,
+      "source": {
+        "type": "clips",
+        "files": [
+          "parking_demo.mp4",
+          "street_demo.mp4",
+          "street_demo.mp4"
+        ],
+        "offset": 0
+      },
+      "zone": [
+        [
+          0.3,
+          0.42
+        ],
+        [
+          0.44,
+          0.42
+        ],
+        [
+          0.46,
+          0.63
+        ],
+        [
+          0.3,
+          0.63
+        ]
+      ],
+      "dwell": 5,
+      "confidence": 0.35,
+      "sample_hz": 4
+    },
+    {
+      "id": "cam-library",
+      "name": "Library walkway",
+      "enabled": true,
+      "source": {
+        "type": "clips",
+        "files": [
+          "street_demo.mp4"
+        ],
+        "offset": 0
+      },
+      "zone": [
+        [
+          0.3,
+          0.42
+        ],
+        [
+          0.44,
+          0.42
+        ],
+        [
+          0.46,
+          0.63
+        ],
+        [
+          0.3,
+          0.63
+        ]
+      ],
+      "dwell": 5,
+      "confidence": 0.35,
+      "sample_hz": 4
+    },
+    {
+      "id": "cam-canteen",
+      "name": "Canteen entrance",
+      "enabled": true,
+      "source": {
+        "type": "clips",
+        "files": [
+          "street_demo.mp4"
+        ],
+        "offset": 5
+      },
+      "zone": [
+        [
+          0.3,
+          0.42
+        ],
+        [
+          0.44,
+          0.42
+        ],
+        [
+          0.46,
+          0.63
+        ],
+        [
+          0.3,
+          0.63
+        ]
+      ],
+      "dwell": 5,
+      "confidence": 0.35,
+      "sample_hz": 4
+    },
+    {
+      "id": "cam-dorm-3",
+      "name": "Dorm 3 path",
+      "enabled": true,
+      "source": {
+        "type": "clips",
+        "files": [
+          "parking_low_light.mp4"
+        ],
+        "offset": 0
+      },
+      "zone": [
+        [
+          0.3,
+          0.42
+        ],
+        [
+          0.44,
+          0.42
+        ],
+        [
+          0.46,
+          0.63
+        ],
+        [
+          0.3,
+          0.63
+        ]
+      ],
+      "dwell": 5,
+      "confidence": 0.35,
+      "sample_hz": 4
+    },
+    {
+      "id": "cam-teaching",
+      "name": "Teaching block",
+      "enabled": true,
+      "source": {
+        "type": "clips",
+        "files": [
+          "street_demo.mp4",
+          "parking_demo.mp4",
+          "street_demo.mp4"
+        ],
+        "offset": 4
+      },
+      "zone": [
+        [
+          0.3,
+          0.42
+        ],
+        [
+          0.44,
+          0.42
+        ],
+        [
+          0.46,
+          0.63
+        ],
+        [
+          0.3,
+          0.63
+        ]
+      ],
+      "dwell": 5,
+      "confidence": 0.35,
+      "sample_hz": 4
+    },
+    {
+      "id": "cam-sports",
+      "name": "Sports hall",
+      "enabled": true,
+      "source": {
+        "type": "clips",
+        "files": [
+          "street_demo.mp4"
+        ],
+        "offset": 9
+      },
+      "zone": [
+        [
+          0.3,
+          0.42
+        ],
+        [
+          0.44,
+          0.42
+        ],
+        [
+          0.46,
+          0.63
+        ],
+        [
+          0.3,
+          0.63
+        ]
+      ],
+      "dwell": 5,
+      "confidence": 0.35,
+      "sample_hz": 4
+    },
+    {
+      "id": "cam-lot-b",
+      "name": "Car park B",
+      "enabled": true,
+      "source": {
+        "type": "stream",
+        "url": "rtsp://127.0.0.1:8554/lot-b"
+      },
+      "zone": [],
+      "dwell": 5,
+      "confidence": 0.35,
+      "sample_hz": 4
+    },
+    {
+      "id": "cam-admin",
+      "name": "Admin building",
+      "enabled": true,
+      "source": {
+        "type": "clips",
+        "files": [
+          "street_demo.mp4",
+          "street_demo.mp4",
+          "parking_demo.mp4"
+        ],
+        "offset": 2
+      },
+      "zone": [
+        [
+          0.3,
+          0.42
+        ],
+        [
+          0.44,
+          0.42
+        ],
+        [
+          0.46,
+          0.63
+        ],
+        [
+          0.3,
+          0.63
+        ]
+      ],
+      "dwell": 5,
+      "confidence": 0.35,
+      "sample_hz": 4
+    },
+    {
+      "id": "cam-bike-rack",
+      "name": "Bike rack",
+      "enabled": true,
+      "source": {
+        "type": "clips",
+        "files": [
+          "parking_low_light.mp4",
+          "street_demo.mp4"
+        ],
+        "offset": 0
+      },
+      "zone": [
+        [
+          0.3,
+          0.42
+        ],
+        [
+          0.44,
+          0.42
+        ],
+        [
+          0.46,
+          0.63
+        ],
+        [
+          0.3,
+          0.63
+        ]
+      ],
+      "dwell": 5,
+      "confidence": 0.35,
+      "sample_hz": 4
+    }
+  ]
+}
