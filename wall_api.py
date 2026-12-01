@@ -46,6 +46,7 @@ def wall_routes(web_root):
                 "clips": [{"file": f, "name": n} for f, n in cameras.clips.items()],
                 "retention_days": cameras.retention_days, "max_cameras": MAX_CAMERAS,
                 "device": request.app.state.device_name,
+                "phone": (request.app.state.phone.info() if getattr(request.app.state, "phone", None) else None),
                 "load": round(cameras.load_fraction(), 3)}
 
     @router.post("/api/cameras")

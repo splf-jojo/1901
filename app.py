@@ -107,7 +107,8 @@ def detect_frame(image, detector, object_class, confidence):
             "quality": "usable"}
 
 
-def create_app(uploads=ROOT / "data" / "uploads", *, gpu=True, cameras=True, data=ROOT / "data"):
+def create_app(uploads=ROOT / "data" / "uploads", *, gpu=True, cameras=True, data=ROOT / "data",
+               phone_port=None):
     uploads = Path(uploads)
     data = Path(data)
     detector_lock = Lock()
@@ -128,11 +129,18 @@ def create_app(uploads=ROOT / "data" / "uploads", *, gpu=True, cameras=True, dat
             manager.load()
             manager.start()
             application.state.cameras = manager
+        application.state.phone = None
+        if cameras and phone_port:
+            from phone import PhoneServer  # needs the cryptography package only when used
+            application.state.phone = PhoneServer(lambda: application.state.cameras, ROOT / "web", data, phone_port)
+            application.state.phone.start()
         try:
             with TemporaryDirectory(prefix="campus-obstruction-", ignore_cleanup_errors=True) as session:
                 application.state.session_uploads = Path(session)
                 yield
         finally:
+            if application.state.phone is not None:
+                application.state.phone.stop()
             if application.state.cameras is not None:
                 application.state.cameras.stop()
             application.state.events.close()
@@ -241,6 +249,10 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=7860)
     parser.add_argument("--cpu", action="store_true", help="run inference with OpenCV on the CPU")
     parser.add_argument("--no-cameras", action="store_true", help="do not start the live camera wall")
+    parser.add_argument("--phone", action="store_true",
+                        help="let phones on this network join as cameras through their browser (HTTPS)")
+    parser.add_argument("--phone-port", type=int, default=7871)
     args = parser.parse_args()
-    uvicorn.run(create_app(gpu=not args.cpu, cameras=not args.no_cameras),
+    uvicorn.run(create_app(gpu=not args.cpu, cameras=not args.no_cameras,
+                           phone_port=args.phone_port if args.phone else None),
                 host="127.0.0.1", port=args.port)

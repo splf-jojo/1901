@@ -26,6 +26,7 @@ let cameras = [];
 let statuses = new Map();
 let clips = [];
 let maxCameras = 16;
+let phoneInfo = null;
 let draft = null;
 let original = "";
 let sourceType = "stream";
@@ -150,6 +151,7 @@ function fillForm() {
 function readForm() {
   const source = sourceType === "stream"
     ? { type: "stream", url: fields.url.value.trim() }
+    : sourceType === "phone" ? { type: "phone" }
     : { type: "clips", files: [...playlist.querySelectorAll("select")].map(select => select.value),
       offset: Number(fields.offset.value) || 0 };
   return {
@@ -167,6 +169,33 @@ function setSource(type) {
   }
   document.querySelector("#stream-field").hidden = type !== "stream";
   document.querySelector("#clips-field").hidden = type !== "clips";
+  document.querySelector("#phone-field").hidden = type !== "phone";
+  document.querySelector("#probe").hidden = type === "phone";
+  if (type === "phone") renderPhoneField();
+}
+
+function renderPhoneField() {
+  const field = document.querySelector("#phone-field");
+  const code = draft?.source?.type === "phone" ? draft.source.code : null;
+  const steps = element("ol", "phone-steps");
+  const step = (...parts) => {
+    const item = element("li");
+    item.append(...parts.map(part => typeof part === "string" ? document.createTextNode(part) : part));
+    steps.append(item);
+  };
+  if (!phoneInfo) {
+    field.replaceChildren(element("p", "warning",
+      "Phone cameras are off. Stop the monitor and start it again with start.cmd --phone."));
+    return;
+  }
+  const urls = phoneInfo.urls.length ? phoneInfo.urls : [`https://THIS-COMPUTER-IP:${phoneInfo.port}/phone`];
+  step("Connect the phone to the same Wi-Fi as this computer, or to its Mobile hotspot.");
+  step("In Safari open ", element("code", "", urls[0]),
+       urls.length > 1 ? ` (or ${urls.slice(1).join(", ")})` : "", ".");
+  step("Safari warns that the connection is not private, because the certificate is made by this computer. Choose Show Details, then visit this website.");
+  if (code) step("Enter the code ", element("strong", "phone-code", code), ", choose Connect, then Start camera.");
+  else step("Save this camera to get its pairing code.");
+  field.replaceChildren(element("span", "field-label", "Phone in the browser"), steps);
 }
 
 function renderPlaylist(files) {
@@ -438,6 +467,7 @@ async function loadCameras() {
   cameras = data.cameras;
   clips = data.clips;
   maxCameras = data.max_cameras;
+  phoneInfo = data.phone;
   for (const status of data.cameras) statuses.set(status.id, status);
   document.querySelector("#retention").value = String(data.retention_days);
   const system = document.querySelector("#system");
