@@ -1,0 +1,207 @@
+{
+  "method": "Fixture replay with YOLOX and the browser parking tracker. The staged stop holds the entire frame.",
+  "scope": "Controlled replay checks. No field accuracy or live-camera performance measured.",
+  "model": "object_detection_yolox_2022nov.onnx",
+  "object_class": "motorcycle",
+  "backend": "ONNX Runtime DirectML",
+  "device": "NVIDIA GeForce RTX 4050 Laptop GPU",
+  "confidence_threshold": 0.35,
+  "target_sample_rate_hz": 10,
+  "sampling": "First source frame at or after each elapsed sampling slot, with each frame used at most once.",
+  "latency": "detect_frame wall time for usable samples, including preprocessing and postprocessing. Excludes decode, client-like resize and JPEG encoding, HTTP, tracking, and rendering. No warmup samples discarded.",
+  "cases": [
+    {
+      "id": "demo",
+      "name": "Staged stop",
+      "file": "parking_demo.mp4",
+      "media_sha256": "168082fa020edb6a8b48cb45eb682e861214eedc787aa14e22b2cb65aca40d0c",
+      "notes": "Controlled replay from stock footage. The rider approaches, the entire frame holds for six seconds to simulate a stop, and the rider continues along the recorded path.",
+      "roi": [
+        [
+          0.3,
+          0.42
+        ],
+        [
+          0.44,
+          0.42
+        ],
+        [
+          0.46,
+          0.63
+        ],
+        [
+          0.3,
+          0.63
+        ]
+      ],
+      "dwell_threshold_seconds": 5,
+      "sampled_frames": 97,
+      "usable_frames": 97,
+      "abstained_frames": 0,
+      "quality_counts": {
+        "usable": 97
+      },
+      "candidate_frames": 97,
+      "candidate_in_roi_frames": 67,
+      "first_candidate_in_roi_seconds": 0.72,
+      "max_stationary_dwell_seconds": 6,
+      "parking_event_count": 1,
+      "first_event": {
+        "track_id": 7,
+        "source_time_seconds": 6.2,
+        "dwell_seconds": 5,
+        "confidence": 0.8182,
+        "bbox_xyxy_normalized": [
+          0.339681,
+          0.343559,
+          0.393925,
+          0.495876
+        ]
+      },
+      "events": [
+        {
+          "track_id": 7,
+          "source_time_seconds": 6.2,
+          "dwell_seconds": 5,
+          "confidence": 0.8182,
+          "bbox_xyxy_normalized": [
+            0.339681,
+            0.343559,
+            0.393925,
+            0.495876
+          ]
+        }
+      ],
+      "usable_backend_latency_ms": {
+        "p50": 20.79,
+        "p95": 33.53
+      },
+      "expected": {
+        "parking_events": 1,
+        "quality": "usable",
+        "first_event_seconds": 6.2,
+        "event_dwell_seconds": 5,
+        "event_confidence": 0.818,
+        "event_roi_overlap": 0.498,
+        "event_mean_gray": 155.184
+      },
+      "expectation_checks": {
+        "parking_events": true,
+        "quality": true
+      },
+      "expectations_met": true
+    },
+    {
+      "id": "pass-by",
+      "name": "Passing traffic",
+      "file": "street_demo.mp4",
+      "media_sha256": "9b90a900050204e544c12f7b628c3a556ffd6687220f56eeddaf62c004322f14",
+      "notes": "Original stock recording. Motorcycle candidates pass through the monitored zone during continuous traffic.",
+      "roi": [
+        [
+          0.3,
+          0.42
+        ],
+        [
+          0.44,
+          0.42
+        ],
+        [
+          0.46,
+          0.63
+        ],
+        [
+          0.3,
+          0.63
+        ]
+      ],
+      "dwell_threshold_seconds": 5,
+      "sampled_frames": 145,
+      "usable_frames": 145,
+      "abstained_frames": 0,
+      "quality_counts": {
+        "usable": 145
+      },
+      "candidate_frames": 145,
+      "candidate_in_roi_frames": 66,
+      "first_candidate_in_roi_seconds": 0.32,
+      "max_stationary_dwell_seconds": 0.12,
+      "parking_event_count": 0,
+      "first_event": null,
+      "events": [],
+      "usable_backend_latency_ms": {
+        "p50": 15.76,
+        "p95": 16.66
+      },
+      "expected": {
+        "parking_events": 0,
+        "quality": "usable",
+        "frames_with_candidates_in_roi": 169,
+        "maximum_stationary_dwell_seconds": 0.12
+      },
+      "expectation_checks": {
+        "parking_events": true,
+        "quality": true
+      },
+      "expectations_met": true
+    },
+    {
+      "id": "low-light",
+      "name": "Low-light test",
+      "file": "parking_low_light.mp4",
+      "media_sha256": "caf0bb5c72ec4981239a20b6dc1edd23b8e137c92ee0109cf49195b9fa017c8f",
+      "notes": "Simulated low light on the original staged-stop fixture with an eight-second hold. Low brightness makes the app abstain throughout the clip.",
+      "roi": [
+        [
+          0.3,
+          0.42
+        ],
+        [
+          0.44,
+          0.42
+        ],
+        [
+          0.46,
+          0.63
+        ],
+        [
+          0.3,
+          0.63
+        ]
+      ],
+      "dwell_threshold_seconds": 5,
+      "sampled_frames": 117,
+      "usable_frames": 0,
+      "abstained_frames": 117,
+      "quality_counts": {
+        "low-light": 117
+      },
+      "candidate_frames": 0,
+      "candidate_in_roi_frames": 0,
+      "first_candidate_in_roi_seconds": null,
+      "max_stationary_dwell_seconds": 0,
+      "parking_event_count": 0,
+      "first_event": null,
+      "events": [],
+      "usable_backend_latency_ms": {
+        "p50": null,
+        "p95": null
+      },
+      "expected": {
+        "parking_events": 0,
+        "quality": "low-light",
+        "low_light_frames": 292,
+        "mean_gray_range": [
+          12.895,
+          17.512
+        ],
+        "paired_frame_mean_gray_at_6_2_seconds": 17.46
+      },
+      "expectation_checks": {
+        "parking_events": true,
+        "quality": true
+      },
+      "expectations_met": true
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "format_version": 1,
+  "events": [
+    {
+      "source": "Staged stop",
+      "object": "motorcycle",
+      "video_time_s": 6.2,
+      "stationary_time_s": 5,
+      "dwell_threshold_s": 5,
+      "model_score": 0.816,
+      "confidence_threshold": 0.35,
+      "zone_overlap": 0.4956,
+      "box_xyxy": [
+        0.33983664512634276,
+        0.3434187995062934,
+        0.39374675750732424,
+        0.49523722330729164
+      ],
+      "zone_vertices": [
+        [
+          0.3,
+          0.42
+        ],
+        [
+          0.44,
+          0.42
+        ],
+        [
+          0.46,
+          0.63
+        ],
+        [
+          0.3,
+          0.63
+        ]
+      ],
+      "review": "confirmed"
+    }
+  ]
+}

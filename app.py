@@ -1,0 +1,207 @@
+"""Local media viewer and GPU detection API."""
+
+import argparse
+from contextlib import asynccontextmanager
+import json
+import logging
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+from threading import Lock
+from typing import Literal
+from uuid import uuid4
+
+import cv2
+from fastapi import FastAPI, Form, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+import imageio_ffmpeg
+import numpy as np
+import uvicorn
+
+from config import DEFAULT_CONFIDENCE, DEMO, MAX_IMAGE_BYTES, MAX_PIXELS, MAX_VIDEO_BYTES, MODEL, ROOT
+from detector import YoloXDetector
+
+
+ObjectClass = Literal["motorcycle", "car", "bicycle", "person"]
+OBJECT_CLASSES = ("motorcycle", "car", "bicycle", "person")
+PHOTO_TYPES = {".jpg", ".jpeg", ".png", ".webp"}
+VIDEO_TYPES = {".mp4", ".webm", ".mov", ".avi", ".mkv"}
+WEB_TYPES = PHOTO_TYPES | {".mp4", ".webm"}
+
+
+def media_entry(key: str, label: str, path: Path):
+    kind = "image" if path.suffix.lower() in PHOTO_TYPES else "video"
+    return {"id": key, "name": label, "kind": kind, "url": f"/media/{key}"}
+
+
+def read_photo(data: bytes):
+    try:
+        frame = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
+    except cv2.error:
+        frame = None
+    if frame is None or frame.shape[0] * frame.shape[1] > MAX_PIXELS:
+        raise HTTPException(415, "Invalid image")
+    return frame
+
+
+def make_browser_video(source: Path, destination: Path):
+    capture = cv2.VideoCapture(str(source))
+    try:
+        valid, frame = capture.read()
+        if not valid:
+            raise HTTPException(415, "Invalid video")
+        if frame.shape[0] * frame.shape[1] > MAX_PIXELS:
+            raise HTTPException(415, "Video resolution is too large")
+        codec = int(capture.get(cv2.CAP_PROP_FOURCC)).to_bytes(4, "little", signed=True).lower()
+        pixel_format = int(capture.get(cv2.CAP_PROP_CODEC_PIXEL_FORMAT)).to_bytes(4, "little", signed=True)
+        browser_codecs = {".mp4": {b"h264", b"avc1", b"av01"}, ".webm": {b"av01", b"vp09", b"vp90", b"vp80", b"vp08"}}
+        if codec in browser_codecs.get(source.suffix, ()) and pixel_format in {b"I420", b"NV12"}:
+            return source
+    finally:
+        capture.release()
+
+    try:
+        subprocess.run(
+            [imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-v", "error", "-i", str(source),
+             "-map", "0:v:0", "-map", "0:a:0?", "-vf", "scale='max(2,trunc(min(1920,iw)/2)*2)':-2",
+             "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+             "-c:a", "aac", "-movflags", "+faststart", str(destination)],
+            check=True, capture_output=True, timeout=180, cwd=destination.parent,
+        )
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        raise HTTPException(415, "Invalid video") from exc
+    return destination
+
+
+def detect_frame(image, detector, object_class, confidence):
+    height, width = image.shape[:2]
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    if cv2.mean(gray)[0] < 26:
+        return {"boxes": [], "scores": [], "quality": "low-light"}
+    detections = detector.detect(image)
+    objects = [item for item in detections if item.label == object_class and item.confidence >= confidence]
+    boxes = [[x1 / width, y1 / height, x2 / width, y2 / height]
+             for item in objects for x1, y1, x2, y2 in (item.box,)]
+    return {"boxes": boxes, "scores": [round(item.confidence, 4) for item in objects],
+            "quality": "usable"}
+
+
+def create_app(uploads=ROOT / "data" / "uploads", *, gpu=True):
+    uploads = Path(uploads)
+    detector_lock = Lock()
+
+    @asynccontextmanager
+    async def lifespan(application):
+        cv2.setNumThreads(2)
+        application.state.detector = YoloXDetector(MODEL, confidence=.15, class_names=OBJECT_CLASSES, gpu=gpu)
+        if not gpu:
+            logging.getLogger("uvicorn.error").info("YOLOX: OpenCV CPU")
+        with TemporaryDirectory(prefix="campus-obstruction-") as session:
+            application.state.session_uploads = Path(session)
+            yield
+
+    application = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    application.mount("/static", StaticFiles(directory=ROOT / "web"), name="static")
+
+    fixtures_path = ROOT / "data" / "parking_fixtures.json"
+    library = {}
+    if fixtures_path.is_file():
+        fixtures = json.loads(fixtures_path.read_text(encoding="utf-8-sig"))["fixtures"]
+        for fixture in fixtures:
+            key = fixture["id"]
+            path = ROOT / "data" / Path(fixture["file"]).name
+            entry = media_entry(key, fixture["name"], path)
+            entry.update(roi=fixture["roi"], dwell=fixture["dwell"], confidence=DEFAULT_CONFIDENCE)
+            library[key] = (entry, path)
+    else:
+        library["demo"] = (media_entry("demo", "Street footage", DEMO), DEMO)
+
+    def stored_upload(key, root):
+        if len(key) != 32 or any(char not in "0123456789abcdef" for char in key):
+            return None
+        directory = root / key
+        try:
+            info = json.loads((directory / "name.json").read_text(encoding="utf-8"))
+            extension = info["extension"]
+            path = directory / ("media" + extension)
+            if extension in WEB_TYPES and path.is_file():
+                entry = media_entry(key, info["name"], path)
+                entry["storage"] = "kept" if root == uploads else "session"
+                return entry, path
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+        return None
+
+    @application.get("/")
+    def index():
+        return FileResponse(ROOT / "web" / "index.html", headers={"Cache-Control": "no-cache"})
+
+    @application.get("/api/media")
+    def list_media():
+        entries = [entry for entry, _ in library.values()]
+        for root in (uploads, application.state.session_uploads):
+            for directory in sorted(root.glob("*"), key=lambda item: item.name):
+                item = stored_upload(directory.name, root)
+                if item:
+                    entries.append(item[0])
+        return entries
+
+    @application.get("/media/{key}")
+    def serve_media(key: str):
+        item = library.get(key) or stored_upload(key, uploads) or stored_upload(key, application.state.session_uploads)
+        if item is None:
+            raise HTTPException(404, "Media not found")
+        return FileResponse(item[1], headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"})
+
+    @application.post("/api/media")
+    def upload_media(file: UploadFile, keep: bool = Form(False)):
+        name = Path(file.filename or "").name
+        extension = Path(name).suffix.lower()
+        if extension not in PHOTO_TYPES | VIDEO_TYPES:
+            raise HTTPException(415, "Unsupported file")
+        limit = MAX_IMAGE_BYTES if extension in PHOTO_TYPES else MAX_VIDEO_BYTES
+        if file.size is not None and file.size > limit:
+            raise HTTPException(413, "File is too large")
+        root = uploads if keep else application.state.session_uploads
+        root.mkdir(parents=True, exist_ok=True)
+        key = uuid4().hex
+        with TemporaryDirectory(dir=root, prefix=".upload-") as working:
+            folder = Path(working)
+            source = folder / ("source" + extension)
+            with source.open("wb") as destination:
+                shutil.copyfileobj(file.file, destination)
+            if source.stat().st_size > limit:
+                raise HTTPException(413, "File is too large")
+            if extension in PHOTO_TYPES:
+                read_photo(source.read_bytes())
+            else:
+                source = make_browser_video(source, folder / "converted.mp4")
+            media_dir = folder / "ready"
+            media_dir.mkdir()
+            saved = media_dir / ("media" + source.suffix)
+            source.rename(saved)
+            (media_dir / "name.json").write_text(
+                json.dumps({"name": name, "extension": saved.suffix}, ensure_ascii=False), encoding="utf-8")
+            media_dir.rename(root / key)
+        return stored_upload(key, root)[0]
+
+    @application.post("/api/detect")
+    def detect(frame: UploadFile, object_class: ObjectClass, confidence: float = Query(.35, ge=.15, le=.85)):
+        data = frame.file.read(4 * 1024 * 1024 + 1)
+        if len(data) > 4 * 1024 * 1024:
+            raise HTTPException(413, "Frame is too large")
+        image = read_photo(data)
+        with detector_lock:
+            return detect_frame(image, application.state.detector, object_class, confidence)
+
+    return application
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", type=int, default=7860)
+    parser.add_argument("--cpu", action="store_true", help="run inference with OpenCV on the CPU")
+    args = parser.parse_args()
+    uvicorn.run(create_app(gpu=not args.cpu), host="127.0.0.1", port=args.port)

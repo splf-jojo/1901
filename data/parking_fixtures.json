@@ -1,0 +1,151 @@
+{
+  "source": {
+    "file": "street_demo.mp4",
+    "title": "Video Of Motorcycles And Cars On The Road",
+    "creator": "Coverr",
+    "url": "https://www.pexels.com/video/video-of-motorcycles-and-cars-on-the-road-853908/",
+    "rendition": "https://videos.pexels.com/video-files/853908/853908-sd_640_360_25fps.mp4",
+    "license": "Pexels lists this clip as Free to use (CC0). See SOURCE.md.",
+    "location": "Stock street intersection. Recording location and CCTV provenance are unverified.",
+    "width": 640,
+    "height": 360,
+    "fps": 25,
+    "sha256": "9b90a900050204e544c12f7b628c3a556ffd6687220f56eeddaf62c004322f14"
+  },
+  "verification": {
+    "detector": "YOLOX-s COCO motorcycle class, DirectML on NVIDIA GeForce RTX 4050 Laptop GPU",
+    "confidence": 0.35,
+    "minimum_roi_overlap": 0.15,
+    "low_light_gray_mean_threshold": 26,
+    "sample": "Each decoded frame passed through the application detection handler as a quality 87 JPEG and into the parking monitor at its video timestamp."
+  },
+  "fixtures": [
+    {
+      "id": "demo",
+      "name": "Staged stop",
+      "file": "parking_demo.mp4",
+      "roi": [
+        [
+          0.3,
+          0.42
+        ],
+        [
+          0.44,
+          0.42
+        ],
+        [
+          0.46,
+          0.63
+        ],
+        [
+          0.3,
+          0.63
+        ]
+      ],
+      "dwell": 5,
+      "notes": "Controlled replay from stock footage. The rider approaches, the entire frame holds for six seconds to simulate a stop, and the rider continues along the recorded path.",
+      "expected": {
+        "parking_events": 1,
+        "quality": "usable",
+        "first_event_seconds": 6.2,
+        "event_dwell_seconds": 5,
+        "event_confidence": 0.818,
+        "event_roi_overlap": 0.498,
+        "event_mean_gray": 155.184
+      },
+      "provenance": {
+        "input": "street_demo.mp4",
+        "source_frame_indices": "128 through 157 once, 158 repeated 150 times, 159 through 220 once. Zero-based, inclusive ranges.",
+        "output_hold_seconds": [
+          1.2,
+          7.2
+        ],
+        "frames": 242,
+        "seconds": 9.68,
+        "encoding": "H.264, yuv420p, libx264 medium preset, CRF 15, no audio",
+        "sha256": "168082fa020edb6a8b48cb45eb682e861214eedc787aa14e22b2cb65aca40d0c"
+      }
+    },
+    {
+      "id": "pass-by",
+      "name": "Passing traffic",
+      "file": "street_demo.mp4",
+      "roi": [
+        [
+          0.3,
+          0.42
+        ],
+        [
+          0.44,
+          0.42
+        ],
+        [
+          0.46,
+          0.63
+        ],
+        [
+          0.3,
+          0.63
+        ]
+      ],
+      "dwell": 5,
+      "notes": "Original stock recording. Motorcycle candidates pass through the monitored zone during continuous traffic.",
+      "expected": {
+        "parking_events": 0,
+        "quality": "usable",
+        "frames_with_candidates_in_roi": 169,
+        "maximum_stationary_dwell_seconds": 0.12
+      },
+      "provenance": {
+        "input": "street_demo.mp4",
+        "source_frame_indices": "0 through 361 without modification.",
+        "frames": 362,
+        "seconds": 14.48
+      }
+    },
+    {
+      "id": "low-light",
+      "name": "Low-light test",
+      "file": "parking_low_light.mp4",
+      "roi": [
+        [
+          0.3,
+          0.42
+        ],
+        [
+          0.44,
+          0.42
+        ],
+        [
+          0.46,
+          0.63
+        ],
+        [
+          0.3,
+          0.63
+        ]
+      ],
+      "dwell": 5,
+      "notes": "Simulated low light on the original staged-stop fixture with an eight-second hold. Low brightness makes the app abstain throughout the clip.",
+      "expected": {
+        "parking_events": 0,
+        "quality": "low-light",
+        "low_light_frames": 292,
+        "mean_gray_range": [
+          12.895,
+          17.512
+        ],
+        "paired_frame_mean_gray_at_6_2_seconds": 17.46
+      },
+      "provenance": {
+        "input": "street_demo.mp4",
+        "source_frame_indices": "128 through 157 once, 158 repeated 200 times, 159 through 220 once. Zero-based, inclusive ranges.",
+        "transform": "Multiply every decoded 8-bit BGR channel by 0.12 and round to the nearest integer before encoding.",
+        "frames": 292,
+        "seconds": 11.68,
+        "encoding": "H.264, yuv420p, libx264 medium preset, CRF 15, no audio",
+        "sha256": "caf0bb5c72ec4981239a20b6dc1edd23b8e137c92ee0109cf49195b9fa017c8f"
+      }
+    }
+  ]
+}

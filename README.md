@@ -1,0 +1,46 @@
+# Campus Obstruction Monitor
+
+AIE1901 Week 14 project. The app helps university staff review possible access-route obstructions from a fixed outdoor camera. The three included cases open directly from **Source**.
+
+**Requirements**
+
+- 64-bit Windows 10 or 11, Python 3.12 with the Python Launcher, and Microsoft Edge or Chrome. First-time installation needs internet access to download the pinned Python dependencies.
+- DirectX 12 GPU for the normal start. The included model was tested on an NVIDIA GeForce RTX 4050 Laptop GPU through DirectML. Edge and Chrome request permission for camera access.
+- Node.js is needed only for the reproducible checks below.
+
+**Install and launch**
+
+Clone this repository or extract GitHub's **Download ZIP**. Run start.cmd and open <http://127.0.0.1:7860>. The launcher creates .venv and installs dependencies on first use. The model and demo clips ship with the source. Stop the server with Ctrl+C. Use start.cmd --port 7861 when the default port is already in use. Use start.cmd --cpu for an explicit CPU run if the computer has no usable DirectML adapter. The first CPU start still installs the pinned Windows package set. CPU inference can leave larger gaps between observations.
+
+**Operate**
+
+1. Open **Source** and choose a preset, a photo, a video or **Camera**. Selecting a preset restores its evaluation zone, dwell and confidence. Uploaded sources and the camera each keep a separate zone during the session.
+2. Choose **Draw zone**. Left-click the polygon vertices in order. Right-click or Backspace removes the last vertex. Choose **Done** to apply it. **Clear** removes the current zone. The selected file pauses during editing when it was playing.
+3. Choose a 3, 5 or 10 second dwell threshold. **Settings** exposes the detection-confidence threshold and preview classes. Motorcycle mode generates parking-review events and uses the broader model class as a scooter or moped proxy. To test the timer without a scooter, choose Camera, open Settings, select Person and draw a zone. The test events appear as Camera · Person and contain no snapshots.
+4. Yellow boxes time stationary candidates inside the zone. The five-second default requires the same candidate in at least three observations. Red marks an event for review. A photo can show a candidate in the zone. Use data/stop_photo.jpg to try it. Video or a camera feed supplies elapsed evidence for events.
+5. Select an event to inspect its evidence. A recorded clip jumps to the event timestamp. Confirmation requires a replayed frame or an enabled snapshot. **Confirm** and **Dismiss** record a human decision in this session. **Export** downloads JSON containing time, dwell, model score, zone coordinates, overlap and review state.
+
+**Inputs and storage**
+
+JPG, JPEG, PNG and WebP up to 15 MB and 20 megapixels. MP4, WebM, MOV, AVI and MKV up to 200 MB and 20 megapixels per decoded frame. The app converts incompatible video formats locally. Conversion has a three-minute timeout. Camera access uses the browser's local webcam flow.
+
+The original photo file stays in the browser tab by default. The browser sends a downscaled sample to localhost for inference. The server keeps temporary video uploads until it shuts down normally. For durable copies, turn on **Keep uploads on this device** before upload. To remove those copies, stop the app and remove the corresponding folders inside data/uploads. Camera frames use a transient sampling canvas and local inference. The canvas is overwritten during capture. Optional event snapshots stay in browser memory. Public demo snapshots support review by default. The export contains no images and replaces names of personal uploads with the generic label Upload.
+
+**Reproduce the evidence**
+
+From the project folder after installation:
+
+~~~powershell
+node --test tests/parking.test.mjs
+.\.venv\Scripts\python.exe -B tools/evaluate.py --output evidence/validation-local.json
+~~~
+
+The evaluator samples at 10 Hz and uses the same detection and tracking code as the app. By default, it uses the same .35 confidence and five-second dwell presets as the demonstration. The optional --cpu switch uses OpenCV. See [Validation](evidence/VALIDATION.md) for the results, failures and interpretation. See [Responsible AI](evidence/RESPONSIBLE_AI.md) for handling of uploads, consent, uncertainty and human oversight. The demonstration recording evidence/Demo.mp4 shows the original eight-second staged clip. The current Staged stop preset uses a six-second hold.
+
+**Known limits**
+
+The detector provides candidates under COCO motorcycle. It can miss small, partially covered, unusually shaped or poorly lit two-wheelers. The scene can receive a **Low visibility** result when the average grayscale level is below 26 out of 255. Some local occlusions or glare can still defeat detection in a frame that passes this check. The tracker can split a candidate across a long gap or confuse adjacent vehicles. A frozen feed that keeps sending repeated frames can mimic a stop. The zone and dwell rule can also flag a rider waiting temporarily. A human must inspect the evidence before interpreting the event as an obstruction. Results apply to the visible camera scene only.
+
+**References**
+
+The operator workflow follows the area timing pattern in [AXIS Object Analytics](https://help.axis.com/en-us/axis-object-analytics) and the event preview pattern in [Milestone XProtect](https://doc.milestonesys.com/xprotect/xprotect-smart-client/2025r3/en/using-the-alarm-list). The original footage and derived clips are documented in data/SOURCE.md and data/parking_fixtures.json. The OpenCV Zoo YOLOX-s license is in models/LICENSE.txt.

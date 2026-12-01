@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Campus Obstruction Monitor</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/viewer.js" type="module"></script>
+</head>
+<body>
+  <div class="shell">
+    <main class="workspace" aria-label="Campus Obstruction Monitor">
+      <section class="panel monitor" aria-labelledby="source-name">
+        <div class="monitor-head">
+          <div class="source-info">
+            <h2 id="source-name">No source</h2>
+            <div class="feed-badges">
+              <span id="feed-state" class="badge feed-state" data-state="empty">Offline</span>
+              <span id="result-state" class="badge result-state">Set zone</span>
+            </div>
+          </div>
+          <div class="source">
+            <button id="upload" class="control control-source" type="button" aria-expanded="false" aria-controls="sources">
+              <span>Source</span><span class="chevron" aria-hidden="true"></span>
+            </button>
+            <div id="sources" class="source-menu" hidden>
+              <button id="pick-file" type="button">Upload file…</button>
+              <button id="camera" type="button">Camera</button>
+              <div id="saved-media"></div>
+            </div>
+            <input id="file" type="file" accept=".jpg,.jpeg,.png,.webp,.mp4,.webm,.mov,.avi,.mkv" hidden>
+          </div>
+        </div>
+        <div class="stage" role="region" aria-label="Media viewer">
+          <div id="surface" class="surface" hidden>
+            <video id="video" playsinline muted controls controlslist="nofullscreen nodownload noremoteplayback" disablepictureinpicture hidden></video>
+            <img id="photo" alt="" draggable="false" hidden>
+            <canvas id="overlay" aria-label="Detection boxes and zone"></canvas>
+          </div>
+          <output id="status" role="status" hidden></output>
+        </div>
+        <div class="monitor-tools" aria-label="Zone controls" role="group">
+          <div class="zone-tools">
+            <button id="zone" class="control" type="button" aria-pressed="false" disabled>
+              <span class="icon-zone" aria-hidden="true"></span><span id="zone-label">Draw zone</span>
+            </button>
+            <button id="clear-zone" class="control control-quiet" type="button" aria-label="Clear zone" disabled>Clear</button>
+          </div>
+          <label class="dwell-control" for="dwell">
+            <span>Dwell</span>
+            <select id="dwell" class="control">
+              <option value="3">3 s</option>
+              <option value="5" selected>5 s</option>
+              <option value="10">10 s</option>
+            </select>
+          </label>
+        </div>
+      </section>
+      <aside class="sidebar" aria-label="Incident controls">
+        <section class="panel events-panel" aria-labelledby="events-title">
+          <div class="panel-head">
+            <div class="events-heading">
+              <h2 id="events-title">Events</h2>
+              <span id="events-count" class="badge events-count">0</span>
+            </div>
+            <button id="export-events" class="control control-outline" type="button" disabled>Export</button>
+          </div>
+          <div class="events-body">
+            <p id="events-empty">No events</p>
+            <div id="events-list" class="events-list"></div>
+          </div>
+          <section id="review-panel" class="review-panel" aria-labelledby="review-title" hidden>
+            <div class="review-head">
+              <div>
+                <h3 id="review-title"></h3>
+                <p id="review-meta"></p>
+              </div>
+              <button id="close-review" class="control control-quiet close-review" type="button" aria-label="Close review">×</button>
+            </div>
+            <img id="review-image" alt="Event snapshot" hidden>
+            <div class="review-actions">
+              <button id="mark-confirmed" class="control control-primary" type="button">Confirm</button>
+              <button id="mark-dismissed" class="control control-outline" type="button">Dismiss</button>
+            </div>
+          </section>
+        </section>
+        <details class="panel settings">
+          <summary class="panel-head"><span>Settings</span><span class="chevron" aria-hidden="true"></span></summary>
+          <div class="settings-body">
+            <label class="setting-row" for="object">
+              <span>Object</span>
+              <select id="object" class="control">
+                <option value="motorcycle">Motorcycle</option>
+                <option value="car">Car</option>
+                <option value="bicycle">Bicycle</option>
+                <option value="person">Person</option>
+              </select>
+            </label>
+            <div class="confidence-setting">
+              <div class="setting-row">
+                <label for="confidence">Confidence</label>
+                <output id="confidence-value" for="confidence">35%</output>
+              </div>
+              <input id="confidence" type="range" min=".15" max=".85" step=".05" value=".35">
+            </div>
+            <label id="privacy-control" class="setting-row" for="keep-evidence">
+              <span>Keep snapshots</span><input id="keep-evidence" type="checkbox" role="switch">
+            </label>
+            <label class="setting-row" for="keep-uploads">
+              <span>Keep uploads on this device</span><input id="keep-uploads" type="checkbox" role="switch">
+            </label>
+          </div>
+        </details>
+      </aside>
+    </main>
+  </div>
+</body>
+</html>
