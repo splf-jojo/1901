@@ -50,7 +50,7 @@ def local_addresses():
     usable = [a for a in found if not ipaddress.ip_address(a).is_loopback
               and not ipaddress.ip_address(a).is_link_local]
     # Windows Mobile hotspot (192.168.137.1) first: it is the most reliable route on campus Wi-Fi.
-    # Then the address of the network with the internet route; virtual adapters (WSL, VPNs) last.
+    # Then the address of the network with the internet route; virtual adapters (such as WSL) last.
     return sorted(usable, key=lambda a: (not a.startswith("192.168.137."), a != default, a))
 
 

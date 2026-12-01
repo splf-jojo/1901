@@ -252,7 +252,14 @@ if __name__ == "__main__":
     parser.add_argument("--phone", action="store_true",
                         help="let phones on this network join as cameras through their browser (HTTPS)")
     parser.add_argument("--phone-port", type=int, default=7871)
+    parser.add_argument("--no-system-proxy", action="store_true",
+                        help="open internet streams directly instead of through the Windows proxy")
     args = parser.parse_args()
+    if not args.no_system_proxy:
+        from netproxy import apply_system_proxy
+        proxy = apply_system_proxy()
+        if proxy:
+            print(f"Internet camera streams use the proxy {proxy} (start with --no-system-proxy to turn this off)")
     uvicorn.run(create_app(gpu=not args.cpu, cameras=not args.no_cameras,
                            phone_port=args.phone_port if args.phone else None),
                 host="127.0.0.1", port=args.port)

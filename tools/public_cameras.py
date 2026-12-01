@@ -4,8 +4,8 @@ Caltrans publishes its camera list as open data. Some cameras have a live HLS vi
 stream; this tool finds those, checks each one opens, and adds it through the running
 monitor's own API, so it appears on the wall like any other camera.
 
-The Caltrans servers are in the United States and may be unreachable from some
-networks (for example mainland China) without a VPN.
+The Caltrans servers are in the United States. If this network reaches them only
+through a proxy, the proxy set in Windows is used, as the monitor does.
 
     python tools/public_cameras.py --list --district 7
     python tools/public_cameras.py --add 3 --district 7 --server http://127.0.0.1:7860
@@ -47,12 +47,16 @@ def live_cameras(district):
     return found
 
 
+# The monitor runs on this computer: never send its requests through a proxy.
+LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def api(server, path, payload=None, timeout=30):
     data = json.dumps(payload).encode() if payload is not None else None
     request = urllib.request.Request(server.rstrip("/") + path, data=data,
                                      headers={"Content-Type": "application/json"},
                                      method="POST" if data is not None else "GET")
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with LOCAL.open(request, timeout=timeout) as response:
         body = response.read()
         return json.loads(body) if response.headers.get_content_type() == "application/json" else body
 
@@ -73,7 +77,7 @@ def main():
     try:
         cameras = live_cameras(args.district)
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        sys.exit(f"Could not reach Caltrans ({exc}). Their servers are in the US; try a VPN.")
+        sys.exit(f"Could not reach Caltrans ({exc}). Check that https://cwwp2.dot.ca.gov opens in the browser.")
     print(f"{len(cameras)} cameras have live video.")
     if args.list:
         for camera in cameras:
