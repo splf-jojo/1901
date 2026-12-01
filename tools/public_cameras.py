@@ -4,8 +4,8 @@ Caltrans publishes its camera list as open data. Some cameras have a live HLS vi
 stream; this tool finds those, checks each one opens, and adds it through the running
 monitor's own API, so it appears on the wall like any other camera.
 
-The Caltrans servers are in the United States. If this network reaches them only
-through a proxy, the proxy set in Windows is used, as the monitor does.
+When Windows has a proxy set, the camera list is read through it, as the monitor
+does for the video.
 
     python tools/public_cameras.py --list --district 7
     python tools/public_cameras.py --add 3 --district 7 --server http://127.0.0.1:7860

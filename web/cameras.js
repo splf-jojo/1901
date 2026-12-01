@@ -1,5 +1,6 @@
 import { api, connectLive, element, percent, showPending } from "./live.mjs";
 import { containRect, drawZone, prepareCanvas } from "./draw.mjs";
+import { icon, showSystem, withIcon } from "./icons.mjs";
 
 const rows = document.querySelector("#camera-rows");
 const form = document.querySelector("#form");
@@ -27,6 +28,7 @@ let statuses = new Map();
 let clips = [];
 let maxCameras = 16;
 let phoneInfo = null;
+let device = "";
 let draft = null;
 let original = "";
 let sourceType = "stream";
@@ -59,13 +61,27 @@ function renderRows() {
     const dot = element("span", "dot");
     dot.dataset.tone = tone;
     const copy = element("span");
-    copy.append(element("strong", "", camera.name), element("small", "", status.source_label ?? ""));
-    row.append(dot, copy, element("span", "muted", label));
-    row.style.fontSize = "12px";
+    const [kind, where] = sourceSummary(camera.source, status.source_label);
+    const source = element("small");
+    source.append(icon(kind, 12), document.createTextNode(where));
+    copy.append(element("strong", "", camera.name), source);
+    row.append(dot, copy, element("span", "row-state", label));
     row.addEventListener("click", () => requestOpen(camera.id));
     return row;
   }));
   renderEditorStatus();
+}
+
+function sourceSummary(source, label) {
+  if (source.type === "phone") return ["phone", "Phone camera"];
+  if (source.type === "clips") return ["clip", "Test clip · " + (label ?? "")];
+  try {
+    const url = new URL(source.url);
+    const kind = url.pathname.toLowerCase().endsWith(".m3u8") ? "Internet stream" : url.protocol.startsWith("rtsp") ? "RTSP camera" : "HTTP stream";
+    return ["stream", `${kind} · ${url.hostname}`];
+  } catch {
+    return ["stream", label ?? "Stream"];
+  }
 }
 
 function renderEditorStatus() {
@@ -250,12 +266,19 @@ function loadStill(attempt = 0) {
   image.onload = () => draft?.id === id && showStill(url, "");
   image.onerror = () => {
     if (draft?.id !== id) return;
-    if (attempt < 6) {
-      if (!stillUrl) showStill(null, "Waiting for a picture from this camera…");
-      window.setTimeout(() => loadStill(attempt + 1), 800);
+    const status = statuses.get(id);
+    const waiting = status?.feed === "connecting" || status?.network?.state === "buffering";
+    if (status?.feed === "reconnecting" && status.error) {
+      showStill(null, `No picture: ${status.error}. Check the address, then choose Test connection.`);
+    } else if (status?.source?.type === "phone" && status.feed !== "live") {
+      showStill(null, "No picture yet. Open the phone page on the phone and start its camera.");
+    } else if (attempt < 6 || (waiting && attempt < 40)) {
+      // Internet streams can take 10–40 s to buffer their first chunks.
+      if (!stillUrl) showStill(null, waiting && attempt >= 6 ? "Buffering the stream… this can take up to a minute." : "Waiting for a picture from this camera…");
     } else {
-      showStill(null, "No picture from this camera yet. Choose Test connection.");
+      return showStill(null, "No picture from this camera yet. Choose Test connection.");
     }
+    if (status?.feed !== "reconnecting" || attempt < 40) window.setTimeout(() => loadStill(attempt + 1), attempt < 6 ? 800 : 2000);
   };
   image.src = url;
 }
@@ -470,8 +493,8 @@ async function loadCameras() {
   phoneInfo = data.phone;
   for (const status of data.cameras) statuses.set(status.id, status);
   document.querySelector("#retention").value = String(data.retention_days);
-  const system = document.querySelector("#system");
-  system.textContent = `${data.device} · ${Math.round(data.load * 100)}% busy`;
+  device = data.device;
+  showSystem(document.querySelector("#system"), device, data.load);
   renderRows();
 }
 
@@ -479,8 +502,7 @@ connectLive({
   frames: false,
   onState: message => {
     statuses = new Map(message.cameras.map(status => [status.id, status]));
-    const system = document.querySelector("#system");
-    system.textContent = system.textContent.replace(/\d+% busy/, `${Math.round(message.load * 100)}% busy`);
+    showSystem(document.querySelector("#system"), device, message.load);
     renderRows();
   },
   onEvents: message => showPending(message.counts.totals.pending),
@@ -491,7 +513,9 @@ connectLive({
 
 loadCameras().then(() => {
   const wanted = decodeURIComponent(location.hash.slice(1));
-  open(cameras.some(camera => camera.id === wanted) ? wanted : cameras[0]?.id ?? null);
+  withIcon(document.querySelector("#add"), "plus");
+  if (wanted === "new" && cameras.length < maxCameras) open(null);
+  else open(cameras.some(camera => camera.id === wanted) ? wanted : cameras[0]?.id ?? null);
 }).catch(error => {
   formError.textContent = error.message;
   formError.hidden = false;

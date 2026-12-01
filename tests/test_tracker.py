@@ -4,7 +4,6 @@ Run with:  .venv\\Scripts\\python.exe -B -m unittest discover -s tests
 """
 
 import json
-import math
 from pathlib import Path
 import random
 import shutil

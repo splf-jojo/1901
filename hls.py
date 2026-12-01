@@ -30,6 +30,7 @@ import cv2
 USER_AGENT = "campus-obstruction-monitor/1.0"
 TRY_DELAYS = (0.5, 1.0, 2.0)  # waits between tries; the last one repeats
 REQUEST_TIMEOUT = 8.0
+PLAYLIST_TIMEOUT = 15.0  # some servers take ~10 s to answer "not found" for a camera that is down
 START_SECONDS = 4.0  # video buffered before playback starts or resumes (and at least 2 chunks,
                      # so the next chunk is already here when the current one ends)
 MIN_RETRY_SECONDS = 6.0  # a chunk is retried for this long, or 3/4 of its own length if longer
@@ -40,6 +41,27 @@ STATS_WINDOW = 60.0
 
 class Unsupported(Exception):
     """A stream this player does not handle (encryption, fMP4 chunks)."""
+
+
+class HttpStatus(http.client.HTTPException):
+    def __init__(self, status, url):
+        super().__init__(f"HTTP {status}")
+        self.status = status
+        self.url = url
+
+
+def describe_error(exc):
+    """A short reason a person can act on."""
+    if isinstance(exc, HttpStatus):
+        return {404: "Stream not found (HTTP 404)", 403: "Access refused (HTTP 403)",
+                410: "Stream removed (HTTP 410)"}.get(exc.status, f"The server answered HTTP {exc.status}")
+    if isinstance(exc, TimeoutError) or "timed out" in str(exc).lower():
+        return "The server did not answer in time"
+    if isinstance(exc, ssl.SSLError):
+        return "Secure connection failed"
+    if isinstance(exc, OSError):
+        return "Cannot connect to the server"
+    return str(exc) or exc.__class__.__name__
 
 
 def is_hls(url):
@@ -137,7 +159,7 @@ class Http:
                 url = urljoin(url, response.getheader("Location"))
                 continue
             if response.status != 200:
-                raise http.client.HTTPException(f"HTTP {response.status} for {url}")
+                raise HttpStatus(response.status, url)
             return body, url
         raise http.client.HTTPException("Too many redirects")
 
@@ -207,6 +229,7 @@ class HlsPlayer:
         self.last_progress = time.monotonic()
         self.delivered = False
         self.halted = False  # set when playback ends, so the downloader stops too
+        self.last_error = None  # (time, exception) of the latest failed request
 
     def _stopped(self):
         return self.halted or self.stop_event.is_set()
@@ -226,13 +249,15 @@ class HlsPlayer:
                 log.popleft()
         with self.ready:
             buffered = sum(item[1] for item in self.queue)
+        recent = self.last_error and now - self.last_error[0] < 15
         return {"state": self.state, "buffer_s": round(buffered, 1), "retries_1m": len(self.retries),
+                "error": describe_error(self.last_error[1]) if recent else None,
                 "skipped_1m": len(self.skipped),
                 "unstable": bool(self.skipped) or len(self.retries) >= 3}
 
     # -- download side
 
-    def _fetch(self, url, attempts=None, patience=MIN_RETRY_SECONDS):
+    def _fetch(self, url, attempts=None, patience=MIN_RETRY_SECONDS, timeout=REQUEST_TIMEOUT):
         """Try until it works, `attempts` tries are used, or `patience` seconds have passed."""
         deadline = time.monotonic() + patience
         attempt = 0
@@ -245,8 +270,9 @@ class HlsPlayer:
                     return None
             attempt += 1
             try:
-                return self.http.get(url)
-            except (OSError, http.client.HTTPException, ValueError):
+                return self.http.get(url, timeout)
+            except (OSError, http.client.HTTPException, ValueError) as exc:
+                self.last_error = (time.monotonic(), exc)
                 continue
 
     def _chunks_to_start(self, duration):
@@ -268,10 +294,15 @@ class HlsPlayer:
         next_sequence = None
         try:
             while not self._stopped():
-                fetched = self._fetch(media_url, attempts=2)
+                fetched = self._fetch(media_url, attempts=2, patience=2 * PLAYLIST_TIMEOUT, timeout=PLAYLIST_TIMEOUT)
+                error = self.last_error[1] if self.last_error else None
+                if fetched is None and isinstance(error, HttpStatus) and error.status in (403, 404, 410):
+                    if not self.delivered:  # the address is wrong or the camera is gone
+                        self.fatal = ConnectionError(describe_error(error))
+                        return
                 if fetched is None:
                     if time.monotonic() - self.last_progress > GIVE_UP_SECONDS:
-                        self.fatal = ConnectionError("The stream stopped answering")
+                        self.fatal = ConnectionError(describe_error(error) if error else "The stream stopped answering")
                         return
                     self.stop_event.wait(2)
                     continue

@@ -1,5 +1,6 @@
 import { ago, api, connectLive, dayAndTime, element, percent, showPending } from "./live.mjs";
 import { COLORS, containRect, drawBox, drawZone, prepareCanvas } from "./draw.mjs";
+import { icon, withIcon } from "./icons.mjs";
 
 const list = document.querySelector("#queue-list");
 const queueEmpty = document.querySelector("#queue-empty");
@@ -147,11 +148,25 @@ function renderList() {
     item.addEventListener("click", () => select(event));
     return item;
   }));
-  const filtered = stateFilter || cameraId || rangeFilter.value;
-  queueEmpty.textContent = stateFilter === "pending" && !events.length
-    ? "Nothing to review. New events appear here as cameras raise them."
-    : filtered ? "No events match these filters." : "No events yet.";
+  const narrowed = cameraId || rangeFilter.value;
+  const [title, text] = stateFilter === "pending" && !narrowed
+    ? ["All caught up", "Nothing is waiting for a decision. New events appear here as cameras raise them."]
+    : narrowed || stateFilter !== "pending" && stateFilter
+      ? ["No matching events", "Try another camera, time range or status."]
+      : ["No events yet", "Events appear here when a vehicle stays in a zone longer than its dwell time."];
+  document.querySelector("#queue-empty-title").textContent = title;
+  document.querySelector("#queue-empty-text").textContent = text;
   queueEmpty.hidden = events.length > 0;
+  const emptyIcon = document.querySelector("#detail-empty .empty-icon");
+  const iconName = events.length ? "review" : stateFilter === "pending" && !narrowed ? "check" : "inbox";
+  if (emptyIcon.dataset.icon !== iconName) {
+    emptyIcon.dataset.icon = iconName;
+    emptyIcon.replaceChildren(icon(iconName, 22));
+  }
+  document.querySelector("#detail-empty-title").textContent = events.length ? "Select an event" : title;
+  document.querySelector("#detail-empty-text").textContent = events.length
+    ? "Its clip, snapshot and measurements appear here, with buttons to confirm or dismiss it."
+    : text;
   list.hidden = !events.length;
 }
 
@@ -355,14 +370,20 @@ document.querySelector("#delete-no").addEventListener("click", () => {
   deleteButton.hidden = false;
 });
 document.querySelector("#delete-yes").addEventListener("click", remove);
-document.querySelector("#export").addEventListener("change", event => {
-  const format = event.target.value;
-  event.target.value = "";
-  if (!format) return;
-  const search = query();
-  search.set("format", format);
-  location.href = "/api/events/export?" + search;
+const exportMenu = document.querySelector("#export-menu");
+withIcon(exportMenu.querySelector("summary"), "download");
+for (const button of exportMenu.querySelectorAll("[data-export]")) {
+  button.addEventListener("click", () => {
+    exportMenu.open = false;
+    const search = query();
+    search.set("format", button.dataset.export);
+    location.href = "/api/events/export?" + search;
+  });
+}
+document.addEventListener("click", event => {
+  if (!exportMenu.contains(event.target)) exportMenu.open = false;
 });
+for (const holder of document.querySelectorAll("[data-icon]")) holder.append(icon(holder.dataset.icon, 22));
 
 document.addEventListener("keydown", event => {
   if (event.target.closest("input, select, textarea") || event.ctrlKey || event.metaKey || event.altKey) return;

@@ -1,5 +1,6 @@
 import { api, clockTime, connectLive, element, percent, showPending } from "./live.mjs";
 import { containRect, drawTracks, drawZone, prepareCanvas } from "./draw.mjs";
+import { icon, showSystem, withIcon } from "./icons.mjs";
 
 const OBJECT_NAMES = { motorcycle: "motorcycle", bicycle: "bicycle", car: "car", person: "person" };
 const grid = document.querySelector("#grid");
@@ -44,7 +45,9 @@ function describe(status) {
   const pending = pendingFor(status.id);
   if (status.feed === "disabled") return { tone: "disabled", label: "Off", message: ["Camera turned off", "Turn it on in Cameras"] };
   if (status.network?.state === "buffering" && status.feed !== "live") {
-    return { tone: "warn", label: "Buffering", message: ["Buffering…", "Downloading the next seconds of video"] };
+    return status.network.error
+      ? { tone: "offline", label: "Waiting", message: ["Waiting for the stream", status.network.error + " · retrying", status.source_label] }
+      : { tone: "warn", label: "Buffering", message: ["Buffering…", "Downloading the first seconds of video"] };
   }
   if (status.feed === "connecting") return { tone: "offline", label: "Connecting", message: ["Connecting…", status.source_label] };
   if (status.feed === "reconnecting") {
@@ -265,9 +268,16 @@ function announce(event) {
   }
 }
 
+const TOGGLE_HELP = {
+  sound: ["bell", "Play a tone when a new event needs review"],
+  notify: ["desktop", "Show a desktop notification when a new event needs review"],
+};
+
 function setToggle(button, on, label) {
+  const [name, help] = TOGGLE_HELP[button.id];
   button.setAttribute("aria-pressed", String(on));
-  button.textContent = `${label} ${on ? "on" : "off"}`;
+  button.replaceChildren(icon(name), document.createTextNode(label));
+  button.title = `${help}. Currently ${on ? "on" : "off"}.`;
 }
 
 // ---------------------------------------------------------------- focus view
@@ -427,12 +437,11 @@ function onFrame(id, blob, hi) {
 function renderSystem(connected) {
   connection.hidden = connected;
   if (!connected) {
-    system.textContent = "Server offline";
+    system.textContent = "Monitor offline";
     system.dataset.state = "down";
     return;
   }
-  system.textContent = `${device || "Detector"} · ${Math.round(load * 100)}% busy`;
-  system.dataset.state = load > 0.85 ? "busy" : "ok";
+  showSystem(system, device, load);
 }
 
 const live = connectLive({ frames: true, onState, onEvents, onFrame, onConnection: renderSystem });
@@ -488,6 +497,9 @@ function setRail(visible) {
   requestAnimationFrame(layout);
 }
 setRail(localStorage.getItem("wall.rail") !== "off");
+withIcon(railToggle, "panel");
+withIcon(document.querySelector("#fullscreen"), "expand");
+for (const holder of document.querySelectorAll("[data-icon]")) holder.append(icon(holder.dataset.icon, 22));
 railToggle.addEventListener("click", () => setRail(railToggle.getAttribute("aria-pressed") !== "true"));
 
 function toggleFullscreen() {
@@ -504,6 +516,7 @@ document.addEventListener("keydown", event => {
   if (event.target.closest("input, select, textarea") || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.key === "Escape") return closeFocus();
   if (event.key === "f" || event.key === "F") return toggleFullscreen();
+  if (event.key === "e" || event.key === "E") return setRail(railToggle.getAttribute("aria-pressed") !== "true");
   if (/^[1-9]$/.test(event.key)) {
     const tile = grid.children[Number(event.key) - 1];
     const id = [...cameras.values()].find(camera => camera.view.tile === tile)?.status.id;
