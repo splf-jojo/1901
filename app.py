@@ -22,6 +22,7 @@ import uvicorn
 
 from config import DEFAULT_CONFIDENCE, DEMO, MAX_IMAGE_BYTES, MAX_PIXELS, MAX_VIDEO_BYTES, MODEL, ROOT
 from detector import YoloXDetector
+from security import LocalOnly
 
 
 ObjectClass = Literal["motorcycle", "car", "bicycle", "person"]
@@ -103,6 +104,7 @@ def create_app(uploads=ROOT / "data" / "uploads", *, gpu=True):
             yield
 
     application = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    application.add_middleware(LocalOnly)
     application.mount("/static", StaticFiles(directory=ROOT / "web"), name="static")
 
     fixtures_path = ROOT / "data" / "parking_fixtures.json"
