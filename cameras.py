@@ -222,7 +222,11 @@ def encode_clip(frames, fps, destination):
     temporary.replace(destination)
 
 
-def open_stream(url, timeout_ms=5000):
+def open_stream(url, timeout_ms=None):
+    if timeout_ms is None:
+        # HLS fetches a playlist and then multi-second chunks over the internet (often through a
+        # proxy); cameras on the local network answer far faster.
+        timeout_ms = 20000 if urlsplit(url).path.lower().endswith(".m3u8") else 5000
     return cv2.VideoCapture(url, cv2.CAP_FFMPEG, [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, timeout_ms,
                                                   cv2.CAP_PROP_READ_TIMEOUT_MSEC, timeout_ms])
 
@@ -234,7 +238,8 @@ def probe_source(source, clips, data=ROOT / "data", timeout=8):
     if source["type"] == "clips":
         capture = cv2.VideoCapture(str(data / source["files"][0]))
     else:
-        capture = open_stream(source["url"], int(timeout * 1000))
+        capture = open_stream(source["url"], max(int(timeout * 1000), 20000)
+                              if urlsplit(source["url"]).path.lower().endswith(".m3u8") else int(timeout * 1000))
     try:
         ok, frame = capture.read() if capture.isOpened() else (False, None)
     finally:

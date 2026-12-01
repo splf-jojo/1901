@@ -135,9 +135,15 @@ function paint(camera) {
 }
 
 function draw(pen, width, height, camera, bitmap, labels) {
-  if (!bitmap) return;
+  if (!bitmap || !bitmap.width) return;  // a closed bitmap has width 0
   const rect = containRect(bitmap.width, bitmap.height, width, height);
-  pen.drawImage(bitmap, rect.x, rect.y, rect.width, rect.height);
+  try {
+    pen.drawImage(bitmap, rect.x, rect.y, rect.width, rect.height);
+  } catch {
+    // Chrome can discard decoded pictures (frozen tab, GPU restart); wait for the next frame.
+    for (const key of ["bitmap", "focusBitmap"]) if (camera[key] === bitmap) camera[key] = null;
+    return;
+  }
   const live = camera.status.feed === "live";
   drawZone(pen, camera.status.zone, rect);
   if (live) drawTracks(pen, camera.status.tracks, rect, { labels });
@@ -395,9 +401,13 @@ function onFrame(id, blob, hi) {
     updateTile(camera);
     return;
   }
+  const key = hi ? "focusBitmap" : "bitmap";
+  const sequence = (camera[key + "Requested"] ?? 0) + 1;
+  camera[key + "Requested"] = sequence;
   createImageBitmap(blob).then(bitmap => {
-    const key = hi ? "focusBitmap" : "bitmap";
-    if (hi && focusId !== id) return bitmap.close();
+    // Decoding can finish out of order; never replace a newer frame with an older one.
+    if ((hi && focusId !== id) || sequence < (camera[key + "Shown"] ?? 0)) return bitmap.close();
+    camera[key + "Shown"] = sequence;
     const first = !camera.bitmap;
     camera[key]?.close();
     camera[key] = bitmap;

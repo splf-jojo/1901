@@ -42,7 +42,7 @@ Each camera has a **Detect** setting: motorcycles and scooters (the default), bi
 - Android: install **IP Webcam** (free), choose **Start server** and note the address it shows, such as 192.168.1.23:8080. Under **Cameras** add rtsp://192.168.1.23:8080/h264_ulaw.sdp, or http://192.168.1.23:8080/video if RTSP does not connect.
 - iPhone or Android: install **Larix Broadcaster** (free) and run **MediaMTX** (a free RTSP server, one .exe from github.com/bluenviron/mediamtx/releases) on this computer, allowing it through Windows Firewall when asked. In Larix add the connection rtsp://THIS-COMPUTER-IP:8554/phone and start streaming; under **Cameras** add rtsp://127.0.0.1:8554/phone. THIS-COMPUTER-IP comes from ipconfig.
 
-*Public traffic cameras.* Caltrans, California's transport department, publishes live video from many of its freeway cameras as open data. Their servers are in the United States and may be unreachable from some networks without a VPN. With the monitor running:
+*Public traffic cameras.* Caltrans, California's transport department, publishes live video from many of its freeway cameras as open data. Their servers are in the United States. When Windows has a proxy set (Settings › Network & internet › Proxy), the monitor sends internet streams through it, as the browser does; start.cmd --no-system-proxy turns this off. With the monitor running:
 
 ```powershell
 .\.venv\Scripts\python.exe tools/public_cameras.py --list --district 7
