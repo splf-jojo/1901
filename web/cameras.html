@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cameras · Campus Obstruction Monitor</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/console.css">
+  <script src="/static/cameras.js" type="module"></script>
+</head>
+<body class="console">
+  <header class="topbar">
+    <a class="brand" href="/wall"><span class="brand-mark" aria-hidden="true"></span>Campus Obstruction Monitor</a>
+    <nav class="tabs" aria-label="Sections">
+      <a href="/wall">Wall</a>
+      <a href="/review">Review <span id="nav-pending" class="tab-count" hidden>0</span></a>
+      <a href="/cameras" aria-current="page">Cameras</a>
+      <a href="/">Analyze file</a>
+    </nav>
+    <div class="topbar-side"><span id="system" class="system-pill">Loading…</span></div>
+  </header>
+
+  <main class="setup-layout">
+    <aside class="panel setup-list" aria-labelledby="list-title">
+      <div class="panel-head">
+        <h2 id="list-title">Cameras <span id="camera-count" class="muted" style="font-weight: 500;"></span></h2>
+        <button id="add" class="control control-primary" type="button">Add camera</button>
+      </div>
+      <div id="camera-rows" class="camera-rows"></div>
+      <div class="retention">
+        <div class="row">
+          <label for="retention">Delete events and evidence after</label>
+          <select id="retention" class="control">
+            <option value="1">1 day</option>
+            <option value="3">3 days</option>
+            <option value="7">7 days</option>
+            <option value="14">14 days</option>
+            <option value="30">30 days</option>
+          </select>
+        </div>
+        <span class="muted">Snapshots and clips are stored on this computer only, in data/events.</span>
+      </div>
+    </aside>
+
+    <section class="panel editor" aria-labelledby="editor-title">
+      <div class="panel-head">
+        <h2 id="editor-title">Camera</h2>
+        <span id="editor-status"></span>
+        <span id="dirty" class="chip" data-tone="warn" hidden>Unsaved changes</span>
+      </div>
+      <p id="switch-bar" class="warning" hidden style="margin: 0 16px 12px;">
+        <span>You have unsaved changes.</span>
+        <button id="switch-discard" class="control control-outline" type="button">Discard and continue</button>
+        <button id="switch-stay" class="control control-quiet" type="button">Keep editing</button>
+      </p>
+      <form id="form" class="editor-body" novalidate>
+        <div class="editor-stage-wrap">
+          <div class="editor-stage">
+            <img id="still" alt="" hidden>
+            <canvas id="zone-canvas" aria-label="Zone editor: click to add points"></canvas>
+            <div id="stage-note" class="stage-note"></div>
+          </div>
+          <div class="zone-bar">
+            <button id="undo-point" class="control control-outline" type="button">Undo point</button>
+            <button id="clear-zone" class="control control-quiet" type="button">Clear zone</button>
+            <button id="refresh-still" class="control control-quiet" type="button">New picture</button>
+            <span id="zone-hint" class="hint"></span>
+          </div>
+        </div>
+
+        <div class="form">
+          <label>Name
+            <input id="name" type="text" maxlength="60" required placeholder="e.g. Library ramp">
+          </label>
+
+          <fieldset>
+            <legend>Source</legend>
+            <div class="segmented" role="group" aria-label="Source type">
+              <button type="button" data-source="stream" aria-pressed="true">Stream address</button>
+              <button type="button" data-source="clips" aria-pressed="false">Test clip</button>
+            </div>
+          </fieldset>
+
+          <label id="stream-field">Stream address
+            <input id="url" type="url" spellcheck="false" placeholder="rtsp://user:password@192.168.1.20:554/stream1">
+            <span class="help">RTSP or HTTP. After saving, the password is shown as ••••.</span>
+          </label>
+
+          <div id="clips-field" class="playlist" hidden>
+            <span class="field-label">Clips, played in order and looped</span>
+            <div id="playlist" class="playlist"></div>
+            <div class="row2">
+              <button id="add-clip" class="control control-outline" type="button">Add clip</button>
+              <label>Start at (s)
+                <input id="offset" type="number" min="0" max="600" step="1" value="0">
+              </label>
+            </div>
+          </div>
+
+          <button id="probe" class="control control-outline" type="button">Test connection</button>
+
+          <div class="row2">
+            <label>Dwell before an event
+              <select id="dwell">
+                <option value="3">3 seconds</option>
+                <option value="5">5 seconds</option>
+                <option value="10">10 seconds</option>
+              </select>
+            </label>
+            <label>Samples per second
+              <select id="sample-hz">
+                <option value="2">2</option>
+                <option value="4">4</option>
+                <option value="6">6</option>
+                <option value="8">8</option>
+              </select>
+            </label>
+          </div>
+
+          <label>Detection confidence <span id="confidence-label" class="muted"></span>
+            <input id="confidence" type="range" min="0.15" max="0.85" step="0.05" value="0.35" style="accent-color: var(--blue);">
+            <span class="help">Lower finds more scooters but raises more false events.</span>
+          </label>
+
+          <label class="switch-row">Monitoring on
+            <input id="enabled" class="switch" type="checkbox" checked>
+          </label>
+
+          <p id="form-error" class="form-error" role="alert" hidden></p>
+
+          <div class="form-actions">
+            <button id="save" class="control control-primary" type="submit">Save</button>
+            <button id="cancel" class="control control-quiet" type="button">Cancel</button>
+            <span class="spacer"></span>
+            <button id="delete" class="control control-danger" type="button">Delete camera</button>
+            <span id="delete-confirm" hidden style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px;">
+              Delete this camera? Its events stay in Review.
+              <button id="delete-yes" class="control control-danger" type="button">Delete</button>
+              <button id="delete-no" class="control control-quiet" type="button">Keep</button>
+            </span>
+          </div>
+        </div>
+      </form>
+    </section>
+  </main>
+  <p id="connection" class="connection-banner" role="status" hidden>Connection to the monitor lost. Reconnecting…</p>
+</body>
+</html>

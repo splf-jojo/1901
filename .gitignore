@@ -6,3 +6,7 @@ __pycache__/
 /outputs/
 /evidence/*-local.json
 /evidence/*.pdf
+/data/cameras.json
+/data/cameras.tmp
+/data/monitor.db*
+/data/events/

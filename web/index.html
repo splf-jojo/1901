@@ -6,9 +6,20 @@
   <title>Campus Obstruction Monitor</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/console.css">
   <script src="/static/viewer.js" type="module"></script>
 </head>
 <body>
+  <header class="topbar">
+    <a class="brand" href="/wall"><span class="brand-mark" aria-hidden="true"></span>Campus Obstruction Monitor</a>
+    <nav class="tabs" aria-label="Sections">
+      <a href="/wall">Wall</a>
+      <a href="/review">Review</a>
+      <a href="/cameras">Cameras</a>
+      <a href="/" aria-current="page">Analyze file</a>
+    </nav>
+    <div class="topbar-side">Upload a photo or recording, or try the camera in this browser</div>
+  </header>
   <div class="shell">
     <main class="workspace" aria-label="Campus Obstruction Monitor">
       <section class="panel monitor" aria-labelledby="source-name">

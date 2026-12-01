@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review · Campus Obstruction Monitor</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/console.css">
+  <script src="/static/review.js" type="module"></script>
+</head>
+<body class="console">
+  <header class="topbar">
+    <a class="brand" href="/wall"><span class="brand-mark" aria-hidden="true"></span>Campus Obstruction Monitor</a>
+    <nav class="tabs" aria-label="Sections">
+      <a href="/wall">Wall</a>
+      <a href="/review" aria-current="page">Review <span id="nav-pending" class="tab-count" hidden>0</span></a>
+      <a href="/cameras">Cameras</a>
+      <a href="/">Analyze file</a>
+    </nav>
+    <div class="topbar-side">
+      <label class="inline-field"><span class="field-label">Export</span>
+        <select id="export" class="control" aria-label="Export the events shown">
+          <option value="">Choose…</option>
+          <option value="csv">CSV (spreadsheet)</option>
+          <option value="json">JSON</option>
+        </select>
+      </label>
+    </div>
+  </header>
+
+  <main class="review-layout">
+    <section class="panel queue" aria-label="Event queue">
+      <div class="queue-filters">
+        <div class="segmented" role="group" aria-label="Review state">
+          <button type="button" data-state="pending" aria-pressed="true">To review<span class="seg-count" data-count="pending"></span></button>
+          <button type="button" data-state="confirmed" aria-pressed="false">Confirmed<span class="seg-count" data-count="confirmed"></span></button>
+          <button type="button" data-state="dismissed" aria-pressed="false">Dismissed<span class="seg-count" data-count="dismissed"></span></button>
+          <button type="button" data-state="" aria-pressed="false">All</button>
+        </div>
+        <div class="row">
+          <select id="camera-filter" class="control" aria-label="Camera"><option value="">All cameras</option></select>
+          <select id="range-filter" class="control" aria-label="Time range">
+            <option value="">Any time</option>
+            <option value="3600">Last hour</option>
+            <option value="today">Today</option>
+            <option value="604800">Last 7 days</option>
+          </select>
+        </div>
+      </div>
+      <div id="queue-list" class="queue-list" role="listbox" aria-label="Events"></div>
+      <p id="queue-empty" class="queue-empty" hidden></p>
+      <div class="queue-foot">
+        <span><span class="kbd">J</span>/<span class="kbd">K</span> next / previous</span>
+        <span><span class="kbd">C</span> confirm</span>
+        <span><span class="kbd">D</span> dismiss</span>
+        <span><span class="kbd">U</span> undo</span>
+        <span><span class="kbd">N</span> note</span>
+      </div>
+    </section>
+
+    <section class="panel detail" aria-live="polite" aria-label="Event detail">
+      <p id="detail-empty" class="detail-empty">Select an event to review its evidence.</p>
+      <div id="detail" hidden style="display: contents;">
+        <div class="detail-head">
+          <h2 id="detail-title"></h2>
+          <span id="detail-chips" style="display: inline-flex; gap: 5px;"></span>
+          <div class="segmented" role="group" aria-label="Evidence">
+            <button type="button" data-view="clip" aria-pressed="true">Clip</button>
+            <button type="button" data-view="snapshot" aria-pressed="false">Snapshot</button>
+          </div>
+        </div>
+        <div class="detail-scroll">
+          <div class="evidence">
+            <video id="clip" muted loop playsinline controls hidden></video>
+            <img id="snapshot" alt="Frame when the event was raised" hidden>
+            <canvas id="snapshot-overlay" hidden></canvas>
+            <p id="evidence-missing" class="evidence-missing" hidden></p>
+          </div>
+          <div id="warning" class="warning" hidden>
+            <span aria-hidden="true">⚠</span>
+            <div><strong>The picture was not changing when this fired.</strong>
+              A frozen camera feed looks the same as a parked vehicle. Check that the camera is live before you confirm.</div>
+          </div>
+          <div id="metrics" class="metrics"></div>
+        </div>
+        <div class="decision">
+          <textarea id="note" maxlength="500" placeholder="Note for this event (optional), e.g. scooter blocking the ramp"></textarea>
+          <div class="decision-actions">
+            <button id="confirm" class="control control-confirm" type="button">Confirm obstruction <span class="kbd">C</span></button>
+            <button id="dismiss" class="control control-outline" type="button">Dismiss <span class="kbd">D</span></button>
+            <button id="undo" class="control control-quiet" type="button" hidden>Back to review <span class="kbd">U</span></button>
+            <label class="check-row"><input id="advance" type="checkbox" checked> Go to next after deciding</label>
+            <span class="spacer"></span>
+            <span id="save-state" class="save-state" role="status"></span>
+            <button id="delete" class="control control-danger" type="button">Delete</button>
+            <span id="delete-confirm" hidden style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px;">
+              Delete this event and its evidence?
+              <button id="delete-yes" class="control control-danger" type="button">Delete</button>
+              <button id="delete-no" class="control control-quiet" type="button">Keep</button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <p id="connection" class="connection-banner" role="status" hidden>Connection to the monitor lost. Reconnecting…</p>
+</body>
+</html>

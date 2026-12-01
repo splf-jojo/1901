@@ -8,7 +8,7 @@ if (-not (Test-Path -LiteralPath $venvPython)) {
     }
     if (-not (Test-Path -LiteralPath $venvPython)) { throw 'Install Python 3.12 or 3.13, then run start.ps1 again.' }
 }
-& $venvPython -B -c "import cv2, fastapi, imageio_ffmpeg, numpy, onnxruntime as ort, python_multipart, uvicorn; assert 'DmlExecutionProvider' in ort.get_available_providers()"
+& $venvPython -B -c "import cv2, fastapi, imageio_ffmpeg, numpy, onnxruntime as ort, python_multipart, uvicorn, websockets; assert 'DmlExecutionProvider' in ort.get_available_providers()"
 if ($LASTEXITCODE -ne 0) {
     & $venvPython -m pip install -r requirements-lock.txt
     if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed.' }

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wall · Campus Obstruction Monitor</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/console.css">
+  <script src="/static/wall.js" type="module"></script>
+</head>
+<body class="console">
+  <header class="topbar">
+    <a class="brand" href="/wall"><span class="brand-mark" aria-hidden="true"></span>Campus Obstruction Monitor</a>
+    <nav class="tabs" aria-label="Sections">
+      <a href="/wall" aria-current="page">Wall</a>
+      <a href="/review">Review <span id="nav-pending" class="tab-count" hidden>0</span></a>
+      <a href="/cameras">Cameras</a>
+      <a href="/">Analyze file</a>
+    </nav>
+    <div class="topbar-side"><span id="system" class="system-pill" title="Detector device and load">Connecting…</span></div>
+  </header>
+
+  <main id="wall-layout" class="wall-layout">
+    <section class="wall-main" aria-label="Live cameras">
+      <div class="wall-toolbar">
+        <div id="summary" class="summary" aria-live="polite"></div>
+        <div class="wall-controls">
+          <label class="inline-field"><span class="field-label">Sort</span>
+            <select id="sort" class="control">
+              <option value="attention">Needs attention first</option>
+              <option value="setup">Setup order</option>
+              <option value="name">Name</option>
+            </select>
+          </label>
+          <div class="segmented" role="group" aria-label="Grid size">
+            <button type="button" data-columns="auto" aria-pressed="true">Auto</button>
+            <button type="button" data-columns="2" aria-pressed="false">2×2</button>
+            <button type="button" data-columns="3" aria-pressed="false">3×3</button>
+            <button type="button" data-columns="4" aria-pressed="false">4×4</button>
+          </div>
+          <button id="sound" class="control control-outline" type="button" aria-pressed="false" title="Play a tone when a new event needs review">Sound off</button>
+          <button id="notify" class="control control-outline" type="button" aria-pressed="false" title="Show a desktop notification for new events">Desktop alerts off</button>
+          <button id="rail-toggle" class="control control-outline" type="button" aria-pressed="true">Events</button>
+          <button id="fullscreen" class="control control-outline" type="button" title="Full screen (F)">Full screen</button>
+        </div>
+      </div>
+      <div id="grid" class="wall-grid"></div>
+      <p id="wall-empty" class="wall-empty" hidden>No cameras yet. <a href="/cameras">Add a camera</a></p>
+    </section>
+
+    <aside class="panel wall-rail" aria-labelledby="rail-title">
+      <div class="panel-head">
+        <h2 id="rail-title">Latest events</h2>
+        <a class="control control-outline" href="/review?state=pending" style="color: inherit; text-decoration: none;">Review queue</a>
+      </div>
+      <div id="rail-list" class="rail-list"></div>
+      <p id="rail-empty" class="rail-empty">No events yet</p>
+    </aside>
+  </main>
+
+  <div id="focus" class="focus-layer" hidden>
+    <div class="focus-dialog" role="dialog" aria-modal="true" aria-labelledby="focus-title">
+      <div class="focus-head">
+        <h2 id="focus-title"></h2>
+        <span id="focus-status"></span>
+        <div class="focus-actions">
+          <a id="focus-review" class="control control-outline" href="/review">Open events</a>
+          <a id="focus-edit" class="control control-outline" href="/cameras">Edit camera</a>
+          <button id="focus-close" class="control control-quiet close-review" type="button" aria-label="Close (Esc)">×</button>
+        </div>
+      </div>
+      <div class="focus-body">
+        <div class="focus-stage"><canvas id="focus-canvas" aria-label="Camera picture with zone and detections"></canvas></div>
+        <aside class="focus-side">
+          <section>
+            <h3>Now</h3>
+            <ul id="focus-tracks" class="track-list"></ul>
+          </section>
+          <section>
+            <h3>Camera</h3>
+            <dl id="focus-facts" class="facts"></dl>
+          </section>
+          <section>
+            <h3>Recent events</h3>
+            <div id="focus-events" class="rail-list" style="border: 0; padding: 0;"></div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <p id="connection" class="connection-banner" role="status" hidden>Connection to the monitor lost. Reconnecting…</p>
+</body>
+</html>
