@@ -49,7 +49,7 @@ Each camera has a **Detect** setting: motorcycles and scooters (the default), bi
 .\.venv\Scripts\python.exe tools/public_cameras.py --add 3 --district 7
 ```
 
-District 7 is Los Angeles and 4 is the San Francisco Bay Area. The tool skips cameras that are out of service or only publish still pictures, tests each stream and adds those that work, set to detect cars with a 10 second dwell. Draw a zone for each under **Cameras**, for example on the hard shoulder. A single stream address from the Caltrans list at cwwp2.dot.ca.gov/vm/streamlist.htm can also be pasted into **Stream address** directly. These streams arrive a few seconds at a time and the monitor plays them back at their own timestamps, so they run 10 to 30 seconds behind real time.
+District 7 is Los Angeles and 4 is the San Francisco Bay Area. The tool skips cameras that are out of service or only publish still pictures, tests each stream and adds those that work, set to detect cars with a 10 second dwell. Draw a zone for each under **Cameras**, for example on the hard shoulder. A single stream address from the Caltrans list at cwwp2.dot.ca.gov/vm/streamlist.htm can also be pasted into **Stream address** directly. These streams (HLS) arrive in chunks of a few seconds; Caltrans uses 17 second chunks. The monitor downloads them itself over one kept-alive connection, retries a failed chunk for most of its length, keeps one spare chunk buffered and plays the video back at its own timestamps, so short connection drops do not freeze the picture. The tile shows **Buffering** while the first chunks arrive and **Connection unstable** when downloads are being retried. Expect the picture to run 30 to 60 seconds behind real time.
 
 **Inputs and storage**
 

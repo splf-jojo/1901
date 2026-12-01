@@ -43,6 +43,9 @@ function describe(status) {
   const tracks = status.tracks ?? [];
   const pending = pendingFor(status.id);
   if (status.feed === "disabled") return { tone: "disabled", label: "Off", message: ["Camera turned off", "Turn it on in Cameras"] };
+  if (status.network?.state === "buffering" && status.feed !== "live") {
+    return { tone: "warn", label: "Buffering", message: ["Buffering…", "Downloading the next seconds of video"] };
+  }
   if (status.feed === "connecting") return { tone: "offline", label: "Connecting", message: ["Connecting…", status.source_label] };
   if (status.feed === "reconnecting") {
     return { tone: "offline", label: "Offline", message: ["No picture", (status.error || "Retrying") + " · retrying", status.source_label] };
@@ -92,6 +95,10 @@ function updateTile(camera) {
   if (status.test_source) flags.push(["Test clip", "test", "Looped test footage, not a live camera"]);
   if (status.unchanged_feed && status.feed === "live") {
     flags.push(["Picture unchanged", "warn", "The picture has not changed for a few seconds. Check that the camera is live and not frozen."]);
+  }
+  if (status.network?.unstable) {
+    const { retries_1m: retries, skipped_1m: skipped } = status.network;
+    flags.push(["Connection unstable", "warn", `In the last minute: ${retries} download${retries === 1 ? "" : "s"} retried, ${skipped} chunk${skipped === 1 ? "" : "s"} skipped. Playback continues from the buffer.`]);
   }
   if (status.slow_sampling) flags.push(["Slow sampling", "warn", `Sampled every ${status.sample_gap} s. Timing may reset; reduce cameras or sample rate.`]);
   view.flags.replaceChildren(...flags.map(([text, tone, title]) => {
@@ -333,6 +340,7 @@ function renderFocusDetails() {
     ["Confidence", percent(status.confidence)],
     ["Sampling", status.sample_gap ? `every ${status.sample_gap.toFixed(2)} s (target ${(1 / status.sample_hz).toFixed(2)} s)` : `${status.sample_hz} per second`],
     ["Picture", status.frame_size ? status.frame_size.join(" × ") : "—"],
+    ...(status.network ? [["Connection", `${status.network.buffer_s} s buffered · ${status.network.retries_1m} retries, ${status.network.skipped_1m} skipped in the last minute`]] : []),
   ];
   document.querySelector("#focus-facts").replaceChildren(...facts.flatMap(([term, value]) =>
     [element("dt", "", term), element("dd", "", value)]));

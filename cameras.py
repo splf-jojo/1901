@@ -32,6 +32,7 @@ import imageio_ffmpeg  # noqa: E402
 import numpy as np  # noqa: E402
 
 from config import DEFAULT_CONFIDENCE, MAX_PROCESSED_SIDE, ROOT  # noqa: E402
+from hls import HlsPlayer, Unsupported, first_frame, is_hls  # noqa: E402
 from tracker import ParkingMonitor, region_overlap  # noqa: E402
 
 log = logging.getLogger("uvicorn.error")
@@ -235,6 +236,12 @@ def probe_source(source, clips, data=ROOT / "data", timeout=8):
     """Open a source once and return a JPEG of its first frame, for 'Test connection'."""
     if source["type"] == "phone":
         raise ValueError("A phone camera has no address to test. Save, then open the phone page.")
+    if source["type"] == "stream" and is_hls(source["url"]):
+        try:
+            frame = first_frame(source["url"], timeout=max(timeout, 25))
+            return jpeg(fit(frame, FOCUS_SIDE), 85), frame.shape[1], frame.shape[0]
+        except Unsupported:
+            pass  # fall back to FFmpeg below
     if source["type"] == "clips":
         capture = cv2.VideoCapture(str(data / source["files"][0]))
     else:
@@ -279,6 +286,7 @@ class Camera:
         self.tracks = []
         self.quality = None
         self.thread = None
+        self.hls = None  # the HlsPlayer while an internet stream is playing
 
     # -- settings
 
@@ -348,6 +356,15 @@ class Camera:
         return True
 
     def _read_stream(self, url):
+        if is_hls(url):
+            player = HlsPlayer(url, self._on_frame, self.stop_event)
+            self.hls = player
+            try:
+                return player.run()
+            except Unsupported as exc:
+                log.info("Camera %s: %s; using FFmpeg's reader", self.id, exc)
+            finally:
+                self.hls = None
         capture = open_stream(url)
         delivered = False
         # HLS (most public traffic cameras) arrives a few seconds of video at a time. Play
@@ -501,6 +518,7 @@ class Camera:
                 "frame_size": self.frame_size, "tracks": self.tracks,
                 "sample_gap": round(sample_gap, 3) if sample_gap else None,
                 "slow_sampling": bool(sample_gap and sample_gap > SLOW_SAMPLING_SECONDS),
+                "network": self.hls.network_status() if self.hls else None,
             }
 
 
