@@ -146,6 +146,21 @@ class Player(unittest.TestCase):
         self.assertGreater(len(playing) / span, 25 * 0.8, "playback fell well below real time")
         self.assertGreater(player.network_status()["retries_1m"], 0)
 
+    def test_missing_stream_is_reported_at_once(self):
+        stream = LiveStream(self.segments)
+        stop = threading.Event()
+        player = HlsPlayer(stream.url.replace("live.m3u8", "gone.m3u8"), lambda *a: None, stop)
+        timer = threading.Timer(20, stop.set)
+        timer.start()
+        started = time.monotonic()
+        try:
+            self.assertFalse(player.run())
+        finally:
+            timer.cancel()
+            stream.close()
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertEqual(str(player.fatal), "Stream not found (HTTP 404)")
+
     def test_unreachable_stream_reports_no_frames(self):
         stop = threading.Event()
         player = HlsPlayer("http://127.0.0.1:9/none.m3u8", lambda *a: None, stop)

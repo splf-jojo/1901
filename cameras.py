@@ -287,6 +287,7 @@ class Camera:
         self.quality = None
         self.thread = None
         self.hls = None  # the HlsPlayer while an internet stream is playing
+        self.stream_error = None  # why the last attempt to read the source failed
 
     # -- settings
 
@@ -327,6 +328,7 @@ class Camera:
         backoff = 1.0
         while not self.stop_event.is_set():
             source = self.settings["source"]
+            self.stream_error = None
             try:
                 delivered = (self._play_clips(source) if source["type"] == "clips"
                              else self._read_stream(source["url"]))
@@ -336,7 +338,7 @@ class Camera:
             if self.stop_event.is_set():
                 break
             backoff = 1.0 if delivered else min(backoff * 2, 30)
-            self._set_feed("reconnecting", "" if delivered else "No picture from this source")
+            self._set_feed("reconnecting", "" if delivered else (self.stream_error or "No picture from this source"))
             self.stop_event.wait(backoff)
 
     def push_frame(self, frame):
@@ -360,7 +362,10 @@ class Camera:
             player = HlsPlayer(url, self._on_frame, self.stop_event)
             self.hls = player
             try:
-                return player.run()
+                delivered = player.run()
+                if not delivered and player.fatal:
+                    self.stream_error = str(player.fatal)
+                return delivered
             except Unsupported as exc:
                 log.info("Camera %s: %s; using FFmpeg's reader", self.id, exc)
             finally:

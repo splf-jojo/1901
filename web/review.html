@@ -19,13 +19,13 @@
       <a href="/">Analyze file</a>
     </nav>
     <div class="topbar-side">
-      <label class="inline-field"><span class="field-label">Export</span>
-        <select id="export" class="control" aria-label="Export the events shown">
-          <option value="">Choose…</option>
-          <option value="csv">CSV (spreadsheet)</option>
-          <option value="json">JSON</option>
-        </select>
-      </label>
+      <details class="menu" id="export-menu">
+        <summary class="control control-outline" title="Download the events that match the current filters">Export</summary>
+        <div class="menu-list" role="menu">
+          <button type="button" role="menuitem" data-export="csv"><strong>CSV</strong><span>For Excel or Google Sheets</span></button>
+          <button type="button" role="menuitem" data-export="json"><strong>JSON</strong><span>For other programs</span></button>
+        </div>
+      </details>
     </div>
   </header>
 
@@ -49,7 +49,10 @@
         </div>
       </div>
       <div id="queue-list" class="queue-list" role="listbox" aria-label="Events"></div>
-      <p id="queue-empty" class="queue-empty" hidden></p>
+      <div id="queue-empty" class="empty-state compact" hidden>
+        <strong id="queue-empty-title"></strong>
+        <span id="queue-empty-text" hidden></span>
+      </div>
       <div class="queue-foot">
         <span><span class="kbd">J</span>/<span class="kbd">K</span> next / previous</span>
         <span><span class="kbd">C</span> confirm</span>
@@ -60,7 +63,11 @@
     </section>
 
     <section class="panel detail" aria-live="polite" aria-label="Event detail">
-      <p id="detail-empty" class="detail-empty">Select an event to review its evidence.</p>
+      <div id="detail-empty" class="empty-state detail-empty">
+        <span class="empty-icon" data-icon="check"></span>
+        <strong id="detail-empty-title">Select an event</strong>
+        <span id="detail-empty-text">Its clip, snapshot and measurements appear here, with buttons to confirm or dismiss it.</span>
+      </div>
       <div id="detail" hidden style="display: contents;">
         <div class="detail-head">
           <h2 id="detail-title"></h2>

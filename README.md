@@ -34,22 +34,29 @@ The server samples every camera itself, so monitoring continues while no page is
 
 **Real cameras for testing**
 
-Each camera has a **Detect** setting: motorcycles and scooters (the default), bicycles, cars or people. People is the easiest way to test a live camera at home: stand in the zone for longer than the dwell time.
+Each camera has a **Detect** setting: motorcycles and scooters (the default), bicycles, cars or people. People is the easiest way to test a live camera: stand in the zone for longer than the dwell time.
 
-*A phone as a camera.* The phone and this computer must be on the same Wi-Fi. Campus Wi-Fi often blocks devices from reaching each other; if the connection test fails, turn on Windows **Mobile hotspot** and connect the phone to it.
+*A phone as a camera, in its browser (iPhone or Android).*
 
-- Any phone, no app (iPhone or Android): start the monitor with start.cmd --phone. Under **Cameras** add a camera, choose **Phone** as the source and save; the editor shows an address such as https://10.31.64.13:7871/phone and a 6-digit pairing code. Open the address in Safari or Chrome on the phone. The browser warns that the connection is not private, because the certificate was made by this computer; choose Show Details and visit the website. Enter the code, choose **Connect**, then **Start camera**, and keep the page open with the screen on. When Windows asks whether Python may use the network, allow it on private networks. This listener serves only the phone page and accepts frames only with a valid code; it pauses pairing after 20 wrong codes in a minute. The console itself stays on 127.0.0.1.
-- Android: install **IP Webcam** (free), choose **Start server** and note the address it shows, such as 192.168.1.23:8080. Under **Cameras** add rtsp://192.168.1.23:8080/h264_ulaw.sdp, or http://192.168.1.23:8080/video if RTSP does not connect.
-- iPhone or Android: install **Larix Broadcaster** (free) and run **MediaMTX** (a free RTSP server, one .exe from github.com/bluenviron/mediamtx/releases) on this computer, allowing it through Windows Firewall when asked. In Larix add the connection rtsp://THIS-COMPUTER-IP:8554/phone and start streaming; under **Cameras** add rtsp://127.0.0.1:8554/phone. THIS-COMPUTER-IP comes from ipconfig.
+1. Start the monitor with start.cmd --phone. When Windows asks whether Python may use the network, allow it on private networks.
+2. Under **Cameras**, choose **Add camera**, pick **Phone** as the source and save. The editor shows an address such as https://10.31.64.13:7871/phone and a 6-digit pairing code.
+3. On the phone, on the same Wi-Fi, open that address. The browser warns that the connection is not private, because this computer made the certificate; choose Show Details and visit the website.
+4. Enter the code, choose **Connect**, then **Start camera**. Keep the page open with the screen on.
 
-*Public traffic cameras.* Caltrans, California's transport department, publishes live video from many of its freeway cameras as open data. Their servers are in the United States. When Windows has a proxy set (Settings › Network & internet › Proxy), the monitor sends internet streams through it, as the browser does; start.cmd --no-system-proxy turns this off. With the monitor running:
+If the phone cannot open the page, the Wi-Fi probably keeps devices apart: turn on Windows **Mobile hotspot**, join it from the phone and use the 192.168.137.1 address. The phone listener serves only the phone page, accepts pictures only with a valid code and pauses pairing after 20 wrong codes in a minute; the console stays on 127.0.0.1.
+
+On Android, the free **IP Webcam** app also works without the --phone option: choose **Start server** and add rtsp://PHONE-IP:8080/h264_ulaw.sdp as a stream address.
+
+*Public traffic cameras.* Caltrans, California's transport department, publishes live video from many freeway cameras as open data. Copy a stream address ending in .m3u8 from cwwp2.dot.ca.gov/vm/streamlist.htm into **Stream address**, or let the tool find working ones while the monitor runs:
 
 ```powershell
 .\.venv\Scripts\python.exe tools/public_cameras.py --list --district 7
 .\.venv\Scripts\python.exe tools/public_cameras.py --add 3 --district 7
 ```
 
-District 7 is Los Angeles and 4 is the San Francisco Bay Area. The tool skips cameras that are out of service or only publish still pictures, tests each stream and adds those that work, set to detect cars with a 10 second dwell. Draw a zone for each under **Cameras**, for example on the hard shoulder. A single stream address from the Caltrans list at cwwp2.dot.ca.gov/vm/streamlist.htm can also be pasted into **Stream address** directly. These streams (HLS) arrive in chunks of a few seconds; Caltrans uses 17 second chunks. The monitor downloads them itself over one kept-alive connection, retries a failed chunk for most of its length, keeps one spare chunk buffered and plays the video back at its own timestamps, so short connection drops do not freeze the picture. The tile shows **Buffering** while the first chunks arrive and **Connection unstable** when downloads are being retried. Expect the picture to run 30 to 60 seconds behind real time.
+District 7 is Los Angeles and 4 is the San Francisco Bay Area. The tool skips cameras that are out of service or publish only still pictures, tests each stream and adds the working ones, set to detect cars with a 10 second dwell. Draw a zone for each under **Cameras**.
+
+These streams (HLS) arrive in chunks; Caltrans uses 17 second chunks. The monitor downloads them itself over one kept-alive connection, retries a failed chunk for most of its length, keeps a spare chunk buffered and plays the video at its own timestamps, so short connection drops do not freeze the picture. Tiles show **Buffering** while the first chunks arrive, **Connection unstable** while downloads are being retried, and the reason when a stream is missing, such as HTTP 404. Expect the picture to run 30 to 60 seconds behind real time. When Windows has a proxy set (Settings › Network & internet › Proxy), internet streams go through it, as in the browser; start.cmd --no-system-proxy turns this off.
 
 **Inputs and storage**
 
