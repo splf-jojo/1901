@@ -32,6 +32,24 @@ On first start the app copies data/cameras.example.json to data/cameras.json. It
 
 The server samples every camera itself, so monitoring continues while no page is open. One detector serves all cameras; at about 16 ms per frame on an RTX 3070 Laptop GPU, nine cameras at four samples per second use about half of it. The top bar shows the load.
 
+**Real cameras for testing**
+
+Each camera has a **Detect** setting: motorcycles and scooters (the default), bicycles, cars or people. People is the easiest way to test a live camera at home: stand in the zone for longer than the dwell time.
+
+*A phone as a camera.* The phone and this computer must be on the same Wi-Fi. Campus Wi-Fi often blocks devices from reaching each other; if the connection test fails, turn on Windows **Mobile hotspot** and connect the phone to it.
+
+- Android: install **IP Webcam** (free), choose **Start server** and note the address it shows, such as 192.168.1.23:8080. Under **Cameras** add rtsp://192.168.1.23:8080/h264_ulaw.sdp, or http://192.168.1.23:8080/video if RTSP does not connect.
+- iPhone or Android: install **Larix Broadcaster** (free) and run **MediaMTX** (a free RTSP server, one .exe from github.com/bluenviron/mediamtx/releases) on this computer, allowing it through Windows Firewall when asked. In Larix add the connection rtsp://THIS-COMPUTER-IP:8554/phone and start streaming; under **Cameras** add rtsp://127.0.0.1:8554/phone. THIS-COMPUTER-IP comes from ipconfig.
+
+*Public traffic cameras.* Caltrans, California's transport department, publishes live video from many of its freeway cameras as open data. Their servers are in the United States and may be unreachable from some networks without a VPN. With the monitor running:
+
+```powershell
+.\.venv\Scripts\python.exe tools/public_cameras.py --list --district 7
+.\.venv\Scripts\python.exe tools/public_cameras.py --add 3 --district 7
+```
+
+District 7 is Los Angeles and 4 is the San Francisco Bay Area. The tool skips cameras that are out of service or only publish still pictures, tests each stream and adds those that work, set to detect cars with a 10 second dwell. Draw a zone for each under **Cameras**, for example on the hard shoulder. A single stream address from the Caltrans list at cwwp2.dot.ca.gov/vm/streamlist.htm can also be pasted into **Stream address** directly. These streams arrive a few seconds at a time and the monitor plays them back at their own timestamps, so they run 10 to 30 seconds behind real time.
+
 **Inputs and storage**
 
 JPG, JPEG, PNG and WebP up to 15 MB and 20 megapixels. MP4, WebM, MOV, AVI and MKV up to 200 MB and 20 megapixels per decoded frame. The app converts incompatible video formats locally. Conversion has a three-minute timeout. Camera access uses the browser's local webcam flow.

@@ -1,6 +1,7 @@
 import { api, clockTime, connectLive, element, percent, showPending } from "./live.mjs";
 import { containRect, drawTracks, drawZone, prepareCanvas } from "./draw.mjs";
 
+const OBJECT_NAMES = { motorcycle: "motorcycle", bicycle: "bicycle", car: "car", person: "person" };
 const grid = document.querySelector("#grid");
 const layoutRoot = document.querySelector("#wall-layout");
 const summary = document.querySelector("#summary");
@@ -315,12 +316,13 @@ function renderFocusDetails() {
     return item;
   });
   if (outside) items.push(element("li", "muted", `${outside} detection${outside === 1 ? "" : "s"} outside the zone`));
-  if (!items.length) items.push(element("li", "muted", status.feed === "live" ? "No motorcycle detected" : look?.message?.[0] ?? ""));
+  if (!items.length) items.push(element("li", "muted", status.feed === "live" ? `No ${OBJECT_NAMES[status.object] ?? "object"} detected` : look?.message?.[0] ?? ""));
   document.querySelector("#focus-tracks").replaceChildren(...items);
 
   const facts = [
     ["Source", status.test_source ? "Test clip: " + status.source_label : status.source_label],
     ["Zone", status.zone_set ? `${status.zone.length} points` : "Not set"],
+    ["Detects", OBJECT_NAMES[status.object] ?? "motorcycle"],
     ["Dwell", `${status.dwell} s`],
     ["Confidence", percent(status.confidence)],
     ["Sampling", status.sample_gap ? `every ${status.sample_gap.toFixed(2)} s (target ${(1 / status.sample_hz).toFixed(2)} s)` : `${status.sample_hz} per second`],
