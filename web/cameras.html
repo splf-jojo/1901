@@ -78,6 +78,7 @@
             <legend>Source</legend>
             <div class="segmented" role="group" aria-label="Source type">
               <button type="button" data-source="stream" aria-pressed="true">Stream address</button>
+              <button type="button" data-source="phone" aria-pressed="false">Phone</button>
               <button type="button" data-source="clips" aria-pressed="false">Test clip</button>
             </div>
           </fieldset>
@@ -88,6 +89,8 @@
               Phone with IP Webcam (Android): rtsp://PHONE-IP:8080/h264_ulaw.sdp.
               Phone with Larix Broadcaster: rtsp://127.0.0.1:8554/phone (needs MediaMTX, see README).</span>
           </label>
+
+          <div id="phone-field" class="phone-field" hidden></div>
 
           <div id="clips-field" class="playlist" hidden>
             <span class="field-label">Clips, played in order and looped</span>

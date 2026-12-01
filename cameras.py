@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import logging
 import math
+import secrets
 import os
 from pathlib import Path
 import re
@@ -50,6 +51,7 @@ NO_SIGNAL_SECONDS = 3.0
 SLOW_SAMPLING_SECONDS = 1.0
 MAX_CAMERAS = 16
 STREAM_SCHEMES = {"rtsp", "rtsps", "http", "https"}
+PHONE_MAX_FPS = 15
 DWELL_CHOICES = (3, 5, 10)
 
 
@@ -134,8 +136,13 @@ def normalize_camera(raw, clips, previous=None):
         if not isinstance(offset, (int, float)) or not 0 <= offset <= 600:
             raise ValueError("The clip start offset must be 0 to 600 seconds")
         source = {"type": "clips", "files": list(files), "offset": float(offset)}
+    elif kind == "phone":
+        code = (previous or {}).get("source", {}).get("code")
+        if not (previous and previous["source"].get("type") == "phone" and code):
+            code = f"{secrets.randbelow(10 ** 6):06d}"
+        source = {"type": "phone", "code": code}
     else:
-        raise ValueError("Choose a stream address or a test clip")
+        raise ValueError("Choose a stream address, a phone or a test clip")
     zone = raw.get("zone") or []
     problem = zone_problem(zone)
     if problem:
@@ -222,6 +229,8 @@ def open_stream(url, timeout_ms=5000):
 
 def probe_source(source, clips, data=ROOT / "data", timeout=8):
     """Open a source once and return a JPEG of its first frame, for 'Test connection'."""
+    if source["type"] == "phone":
+        raise ValueError("A phone camera has no address to test. Save, then open the phone page.")
     if source["type"] == "clips":
         capture = cv2.VideoCapture(str(data / source["files"][0]))
     else:
@@ -242,6 +251,7 @@ class Camera:
     def __init__(self, settings, manager):
         self.manager = manager
         self.lock = threading.Lock()
+        self.push_lock = threading.Lock()  # one phone frame at a time
         self.stop_event = threading.Event()
         self.settings = settings
         self.monitor = ParkingMonitor(settings["dwell"])
@@ -297,6 +307,10 @@ class Camera:
             self.error = error
 
     def _read_forever(self):
+        if self.settings["source"]["type"] == "phone":
+            self._set_feed("connecting", "Waiting for the phone")
+            self.stop_event.wait()  # frames arrive through push_frame
+            return
         backoff = 1.0
         while not self.stop_event.is_set():
             source = self.settings["source"]
@@ -311,6 +325,22 @@ class Camera:
             backoff = 1.0 if delivered else min(backoff * 2, 30)
             self._set_feed("reconnecting", "" if delivered else "No picture from this source")
             self.stop_event.wait(backoff)
+
+    def push_frame(self, frame):
+        """A frame sent by the phone page. Returns False when this camera is not accepting."""
+        if self.settings["source"]["type"] != "phone" or self.stop_event.is_set() or not self.settings["enabled"]:
+            return False
+        if not self.push_lock.acquire(blocking=False):
+            return True  # another frame is being handled; drop this one
+        try:
+            now = time.monotonic()
+            with self.lock:
+                too_soon = self.last_frame_at is not None and now - self.last_frame_at < 1 / PHONE_MAX_FPS
+            if not too_soon:
+                self._on_frame(frame, now)
+        finally:
+            self.push_lock.release()
+        return True
 
     def _read_stream(self, url):
         capture = open_stream(url)
@@ -448,8 +478,12 @@ class Camera:
             sample_gap = (sum(gaps) / len(gaps)) if gaps else None
             unchanged = self.unchanged_since is not None and now - self.unchanged_since >= UNCHANGED_SECONDS
             source = settings["source"]
-            label = (" → ".join(self.manager.clips.get(f, f) for f in source["files"])
-                     if source["type"] == "clips" else mask_url(source["url"]))
+            if source["type"] == "clips":
+                label = " → ".join(self.manager.clips.get(f, f) for f in source["files"])
+            elif source["type"] == "phone":
+                label = f"Phone camera · pairing code {source['code']}"
+            else:
+                label = mask_url(source["url"])
             return {
                 "id": settings["id"], "name": settings["name"], "enabled": settings["enabled"],
                 "source": ({**source, "url": mask_url(source["url"])} if source["type"] == "stream"
@@ -560,6 +594,12 @@ class CameraManager:
         if settings["enabled"] and (source_changed or not was_enabled):
             camera.start()
         return camera.status(time.monotonic())
+
+    def phone_camera(self, code):
+        with self.lock:
+            return next((c for c in self.cameras.values()
+                         if c.settings["source"].get("type") == "phone"
+                         and secrets.compare_digest(c.settings["source"]["code"], code)), None)
 
     def remove(self, camera_id):
         with self.lock:

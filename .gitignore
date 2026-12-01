@@ -10,3 +10,4 @@ __pycache__/
 /data/cameras.tmp
 /data/monitor.db*
 /data/events/
+/data/phone-tls/
